@@ -20,6 +20,7 @@ struct StudyCompareView: View {
         let id: String
         let label: String
         let colorIndex: Int
+        let index: Int
         let day: String
         let pctReturn: Double
     }
@@ -30,12 +31,13 @@ struct StudyCompareView: View {
         for (idx, item) in comparison.items.enumerated() {
             let key = String(item.id)
             let label = "#\(item.id) \(Formatters.strategyName(item.strategy))"
-            for row in comparison.series {
+            for (dayIdx, row) in comparison.series.enumerated() {
                 if let val = row.returns[key] ?? nil {
                     points.append(MultiSeriesPoint(
                         id: "\(key)-\(row.day)",
                         label: label,
                         colorIndex: idx % palette.count,
+                        index: dayIdx,
                         day: row.day,
                         pctReturn: val * 100.0
                     ))
@@ -78,14 +80,32 @@ struct StudyCompareView: View {
             } else if let comparison {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        let tickIndices = ChartAxisHelper.tickIndices(count: comparison.series.count, maxTicks: 5)
                         Chart(chartPoints) { pt in
                             LineMark(
-                                x: .value("日期", pt.day),
+                                x: .value("序号", pt.index),
                                 y: .value("收益率", pt.pctReturn),
                                 series: .value("任务", pt.label)
                             )
                             .foregroundStyle(palette[pt.colorIndex])
                             .lineStyle(StrokeStyle(lineWidth: 2))
+                        }
+                        .chartXScale(domain: 0...max(comparison.series.count - 1, 1))
+                        .chartXAxis {
+                            AxisMarks(values: tickIndices) { val in
+                                AxisGridLine()
+                                AxisTick()
+                                AxisValueLabel(
+                                    anchor: ChartAxisHelper.labelAnchor(index: val.as(Int.self), count: comparison.series.count),
+                                    collisionResolution: .greedy
+                                ) {
+                                    if let idx = val.as(Int.self), comparison.series.indices.contains(idx) {
+                                        Text(comparison.series[idx].day)
+                                            .font(.caption2)
+                                            .monospacedDigit()
+                                    }
+                                }
+                            }
                         }
                         .chartYAxis {
                             AxisMarks(position: .leading) { val in

@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 enum Formatters {
@@ -128,5 +129,36 @@ enum Formatters {
         } else {
             return useChina ? Color(nsColor: .systemGreen) : Color(nsColor: .systemRed)
         }
+    }
+}
+
+enum ChartAxisHelper {
+    static func tickIndices(count: Int, maxTicks: Int = 5) -> [Int] {
+        guard count > 0 else { return [] }
+        guard count > 1 else { return [0] }
+        let target = min(count, max(2, maxTicks))
+        var result: [Int] = []
+        result.reserveCapacity(target)
+        for i in 0..<target {
+            let idx = i * (count - 1) / (target - 1)
+            if result.last != idx {
+                result.append(idx)
+            }
+        }
+        return result
+    }
+
+    static func labelAnchor(index: Int?, count: Int) -> UnitPoint {
+        guard let index, count > 1 else { return .top }
+        if index <= 0 { return .topLeading }
+        if index >= count - 1 { return .topTrailing }
+        return .top
+    }
+
+    static func nearestIndex(atX x: CGFloat, proxy: ChartProxy, count: Int) -> Int? {
+        guard count > 0,
+              let raw: Double = proxy.value(atX: x) else { return nil }
+        let rounded = Int(raw.rounded())
+        return min(max(rounded, 0), count - 1)
     }
 }

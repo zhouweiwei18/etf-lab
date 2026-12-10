@@ -13,8 +13,8 @@ struct MarketAIView: View {
     @State private var addSymbolError: String?
     @State private var isAddingSymbol = false
 
-    @State private var hoveredIntradayTime: String?
-    @State private var hoveredKlineDay: String?
+    @State private var hoveredIntradayIndex: Int?
+    @State private var hoveredKlineIndex: Int?
 
     @State private var isAnalyzingDeepSeek = false
     @State private var deepSeekAnalysis: DeepSeekSymbolAnalysis?
@@ -60,8 +60,8 @@ struct MarketAIView: View {
             deepSeekAnalysis = nil
             deepSeekError = nil
             deepSeekBaseDay = nil
-            hoveredIntradayTime = nil
-            hoveredKlineDay = nil
+            hoveredIntradayIndex = nil
+            hoveredKlineIndex = nil
             if let symbol = store.selectedMarketSymbol {
                 await store.refreshMarketDetail(symbol)
             }
@@ -309,12 +309,6 @@ struct MarketAIView: View {
         }
     }
 
-    private func axisLabels(_ values: [String]) -> [String] {
-        let count = min(values.count, 5)
-        guard count > 1 else { return values }
-        return (0..<count).map { values[$0 * (values.count - 1) / (count - 1)] }
-    }
-
     private func chartCard(_ detail: MarketDetailResponse) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -348,7 +342,7 @@ struct MarketAIView: View {
                 .foregroundStyle(.secondary)
                 .frame(height: 180)
         } else {
-            let hovered = hoveredIntradayTime.flatMap { t in points.first { $0.time == t } }
+            let hovered = hoveredIntradayIndex.flatMap { idx in points.indices.contains(idx) ? points[idx] : nil }
             if let hovered {
                 HStack(spacing: 16) {
                     Text("时刻 \(hovered.time)").font(.caption.weight(.semibold))
@@ -361,30 +355,42 @@ struct MarketAIView: View {
                 .liquidGlass(in: RoundedRectangle(cornerRadius: GlassTokens.smallRadius, style: .continuous))
             }
 
+            let tickIndices = ChartAxisHelper.tickIndices(count: points.count, maxTicks: 5)
             Chart {
                 if let prev = detail.quote?.prevClose {
                     RuleMark(y: .value("昨收", prev))
                         .foregroundStyle(Color.gray.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
-                ForEach(points) { pt in
+                ForEach(Array(points.enumerated()), id: \.offset) { idx, pt in
                     LineMark(
-                        x: .value("时间", pt.time),
+                        x: .value("时刻", idx),
                         y: .value("价格", pt.price)
                     )
                     .foregroundStyle(Color(nsColor: .systemBlue))
                     .lineStyle(StrokeStyle(lineWidth: 1.8))
                 }
-                if let hoveredIntradayTime {
-                    RuleMark(x: .value("当前", hoveredIntradayTime))
+                if let hoveredIntradayIndex {
+                    RuleMark(x: .value("当前", hoveredIntradayIndex))
                         .foregroundStyle(Color.primary.opacity(0.3))
                 }
             }
+            .chartXScale(domain: 0...max(points.count - 1, 1))
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
-                AxisMarks(values: axisLabels(points.map(\.time))) { _ in
+                AxisMarks(values: tickIndices) { val in
                     AxisGridLine()
-                    AxisValueLabel()
+                    AxisTick()
+                    AxisValueLabel(
+                        anchor: ChartAxisHelper.labelAnchor(index: val.as(Int.self), count: points.count),
+                        collisionResolution: .greedy
+                    ) {
+                        if let idx = val.as(Int.self), points.indices.contains(idx) {
+                            Text(points[idx].time)
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -405,10 +411,10 @@ struct MarketAIView: View {
                             case .active(let loc):
                                 if let frame = proxy.plotFrame {
                                     let x = loc.x - geo[frame].origin.x
-                                    hoveredIntradayTime = proxy.value(atX: x)
+                                    hoveredIntradayIndex = ChartAxisHelper.nearestIndex(atX: x, proxy: proxy, count: points.count)
                                 }
                             case .ended:
-                                hoveredIntradayTime = nil
+                                hoveredIntradayIndex = nil
                             }
                         }
                 }
@@ -426,7 +432,7 @@ struct MarketAIView: View {
                 .foregroundStyle(.secondary)
                 .frame(height: 180)
         } else {
-            let hovered = hoveredKlineDay.flatMap { d in rows.first { $0.day == d } }
+            let hovered = hoveredKlineIndex.flatMap { idx in rows.indices.contains(idx) ? rows[idx] : nil }
             if let hovered {
                 HStack(spacing: 14) {
                     Text(hovered.day).font(.caption.weight(.semibold))
@@ -441,10 +447,11 @@ struct MarketAIView: View {
                 .liquidGlass(in: RoundedRectangle(cornerRadius: GlassTokens.smallRadius, style: .continuous))
             }
 
+            let tickIndices = ChartAxisHelper.tickIndices(count: rows.count, maxTicks: 5)
             Chart {
-                ForEach(rows) { row in
+                ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
                     LineMark(
-                        x: .value("日期", row.day),
+                        x: .value("日期", idx),
                         y: .value("前复权收盘", row.adjustedClose),
                         series: .value("线", "收盘")
                     )
@@ -453,7 +460,7 @@ struct MarketAIView: View {
 
                     if let m20 = row.ma20 {
                         LineMark(
-                            x: .value("日期", row.day),
+                            x: .value("日期", idx),
                             y: .value("MA20", m20),
                             series: .value("线", "MA20")
                         )
@@ -462,7 +469,7 @@ struct MarketAIView: View {
                     }
                     if let m60 = row.ma60 {
                         LineMark(
-                            x: .value("日期", row.day),
+                            x: .value("日期", idx),
                             y: .value("MA60", m60),
                             series: .value("线", "MA60")
                         )
@@ -471,7 +478,7 @@ struct MarketAIView: View {
                     }
                     if let m120 = row.ma120 {
                         LineMark(
-                            x: .value("日期", row.day),
+                            x: .value("日期", idx),
                             y: .value("MA120", m120),
                             series: .value("线", "MA120")
                         )
@@ -479,16 +486,27 @@ struct MarketAIView: View {
                         .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
                     }
                 }
-                if let hoveredKlineDay {
-                    RuleMark(x: .value("当前", hoveredKlineDay))
+                if let hoveredKlineIndex {
+                    RuleMark(x: .value("当前", hoveredKlineIndex))
                         .foregroundStyle(Color.primary.opacity(0.3))
                 }
             }
+            .chartXScale(domain: 0...max(rows.count - 1, 1))
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
-                AxisMarks(values: axisLabels(rows.map(\.day))) { _ in
+                AxisMarks(values: tickIndices) { val in
                     AxisGridLine()
-                    AxisValueLabel()
+                    AxisTick()
+                    AxisValueLabel(
+                        anchor: ChartAxisHelper.labelAnchor(index: val.as(Int.self), count: rows.count),
+                        collisionResolution: .greedy
+                    ) {
+                        if let idx = val.as(Int.self), rows.indices.contains(idx) {
+                            Text(rows[idx].day)
+                                .font(.caption2)
+                                .monospacedDigit()
+                        }
+                    }
                 }
             }
             .chartYAxis {
@@ -509,10 +527,10 @@ struct MarketAIView: View {
                             case .active(let loc):
                                 if let frame = proxy.plotFrame {
                                     let x = loc.x - geo[frame].origin.x
-                                    hoveredKlineDay = proxy.value(atX: x)
+                                    hoveredKlineIndex = ChartAxisHelper.nearestIndex(atX: x, proxy: proxy, count: rows.count)
                                 }
                             case .ended:
-                                hoveredKlineDay = nil
+                                hoveredKlineIndex = nil
                             }
                         }
                 }

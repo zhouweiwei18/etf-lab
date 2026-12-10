@@ -306,26 +306,43 @@ struct GlassSegmentedControl<Value: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        GlassContainer(spacing: 4) {
-            HStack(spacing: 2) {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), !reduceTransparency {
+            Picker(title, selection: $selection) {
                 ForEach(options, id: \.self) { option in
-                    let selected = selection == option
-                    segmentButton(option: option, selected: selected)
+                    Text(label(option)).tag(option)
                 }
             }
-            .padding(3)
-            .background {
-                Capsule()
-                    .fill(trackFillColor)
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(
-                                Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10),
-                                lineWidth: 1
-                            )
-                            .allowsHitTesting(false)
-                    }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(title)
+        } else {
+            legacyBody
+        }
+        #else
+        legacyBody
+        #endif
+    }
+
+    private var legacyBody: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                let selected = selection == option
+                segmentButton(option: option, selected: selected)
             }
+        }
+        .padding(3)
+        .background {
+            Capsule()
+                .fill(trackFillColor)
+                .overlay {
+                    Capsule()
+                        .strokeBorder(
+                            Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10),
+                            lineWidth: 1
+                        )
+                        .allowsHitTesting(false)
+                }
         }
         .animation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion), value: selection)
         .onMoveCommand { direction in
@@ -351,53 +368,29 @@ struct GlassSegmentedControl<Value: Hashable>: View {
             ? (colorScheme == .dark ? Color.white : Color.black)
             : Color.primary.opacity(0.76)
 
-        let labelContent = HStack(spacing: 4) {
-            if let sym = symbol?(option) {
-                Image(systemName: sym)
-                    .font(.caption2.weight(selected ? .semibold : .regular))
-            }
-            Text(label(option))
-                .font(.caption.weight(selected ? .semibold : .medium))
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 28)
-        .foregroundStyle(fgColor)
-        .contentShape(Capsule())
-
         Button {
             withAnimation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion)) {
                 selection = option
             }
         } label: {
-            #if compiler(>=6.2)
-            if #available(macOS 26.0, *), !reduceTransparency {
-                if selected {
-                    labelContent
-                        .glassEffect(.regular.tint(Color.accentColor.opacity(colorScheme == .dark ? 0.30 : 0.14)).interactive(true), in: Capsule())
-                        .glassEffectID("selected-lens", in: indicator)
-                } else {
-                    labelContent
+            HStack(spacing: 4) {
+                if let sym = symbol?(option) {
+                    Image(systemName: sym)
+                        .font(.caption2.weight(selected ? .semibold : .regular))
                 }
-            } else {
-                labelContent
+                Text(label(option))
+                    .font(.caption.weight(selected ? .semibold : .medium))
+                    .lineLimit(1)
             }
-            #else
-            labelContent
-            #endif
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .foregroundStyle(fgColor)
+            .contentShape(Capsule())
         }
         .buttonStyle(GlassControlButtonStyle())
         .background {
             if selected {
-                #if compiler(>=6.2)
-                if #available(macOS 26.0, *), !reduceTransparency {
-                    EmptyView()
-                } else {
-                    fallbackIndicator
-                }
-                #else
                 fallbackIndicator
-                #endif
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])

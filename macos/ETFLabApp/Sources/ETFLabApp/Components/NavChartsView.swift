@@ -8,17 +8,19 @@ struct NavChartsView: View {
 
     @State private var displayAsReturn = false
     @State private var showTradeMarkers = false
-    @State private var hoveredDay: String?
+    @State private var hoveredIndex: Int?
 
     private struct SeriesSegmentPoint: Identifiable {
         let id: String
         let seriesName: String
         let segmentIndex: Int
+        let index: Int
         let day: String
         let value: Double
     }
 
     private struct MissingPoint: Identifiable {
+        let index: Int
         let day: String
         let id: String
     }
@@ -28,8 +30,8 @@ struct NavChartsView: View {
     }
 
     private var hoveredPoint: StudyNavPoint? {
-        guard let hoveredDay else { return nil }
-        return navSeries.first { $0.day == hoveredDay }
+        guard let hoveredIndex, navSeries.indices.contains(hoveredIndex) else { return nil }
+        return navSeries[hoveredIndex]
     }
 
     private func formatValue(_ cents: Int?) -> Double? {
@@ -45,7 +47,7 @@ struct NavChartsView: View {
         var result: [SeriesSegmentPoint] = []
         var segment = 0
         var inSegment = false
-        for item in navSeries {
+        for (idx, item) in navSeries.enumerated() {
             if let val = formatValue(item[keyPath: keyPath]) {
                 if !inSegment {
                     segment += 1
@@ -55,6 +57,7 @@ struct NavChartsView: View {
                     id: "\(name)-\(segment)-\(item.day)",
                     seriesName: name,
                     segmentIndex: segment,
+                    index: idx,
                     day: item.day,
                     value: val
                 ))
@@ -74,8 +77,8 @@ struct NavChartsView: View {
     }
 
     private var missingDays: [MissingPoint] {
-        navSeries.compactMap { pt in
-            (pt.strategyFinal && pt.benchmarkFinal) ? nil : MissingPoint(day: pt.day, id: pt.day)
+        navSeries.enumerated().compactMap { idx, pt in
+            (pt.strategyFinal && pt.benchmarkFinal) ? nil : MissingPoint(index: idx, day: pt.day, id: pt.day)
         }
     }
 
@@ -138,15 +141,16 @@ struct NavChartsView: View {
                 .frame(height: 240)
             } else {
                 // 主净值图
+                let tickIndices = ChartAxisHelper.tickIndices(count: navSeries.count, maxTicks: 6)
                 Chart {
                     ForEach(missingDays) { gap in
-                        RuleMark(x: .value("缺失日", gap.day))
+                        RuleMark(x: .value("缺失日", gap.index))
                             .foregroundStyle(Color.gray.opacity(0.22))
                             .lineStyle(StrokeStyle(lineWidth: 6))
                     }
                     ForEach(strategyPoints) { pt in
                         LineMark(
-                            x: .value("日期", pt.day),
+                            x: .value("序号", pt.index),
                             y: .value("数值", pt.value),
                             series: .value("系列", "策略-\(pt.segmentIndex)")
                         )
@@ -155,7 +159,7 @@ struct NavChartsView: View {
 
                         if showTradeMarkers && tradeDays.contains(pt.day) {
                             PointMark(
-                                x: .value("日期", pt.day),
+                                x: .value("序号", pt.index),
                                 y: .value("数值", pt.value)
                             )
                             .foregroundStyle(Color(nsColor: .systemBlue))
@@ -164,23 +168,34 @@ struct NavChartsView: View {
                     }
                     ForEach(benchmarkPoints) { pt in
                         LineMark(
-                            x: .value("日期", pt.day),
+                            x: .value("序号", pt.index),
                             y: .value("数值", pt.value),
                             series: .value("系列", "基准-\(pt.segmentIndex)")
                         )
                         .foregroundStyle(.orange)
                         .lineStyle(StrokeStyle(lineWidth: 1.8, dash: [5, 3]))
                     }
-                    if let hoveredDay {
-                        RuleMark(x: .value("当前", hoveredDay))
+                    if let hoveredIndex {
+                        RuleMark(x: .value("当前", hoveredIndex))
                             .foregroundStyle(Color.primary.opacity(0.35))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
                 }
+                .chartXScale(domain: 0...max(navSeries.count - 1, 1))
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 6)) { value in
+                    AxisMarks(values: tickIndices) { value in
                         AxisGridLine()
-                        AxisValueLabel()
+                        AxisTick()
+                        AxisValueLabel(
+                            anchor: ChartAxisHelper.labelAnchor(index: value.as(Int.self), count: navSeries.count),
+                            collisionResolution: .greedy
+                        ) {
+                            if let idx = value.as(Int.self), navSeries.indices.contains(idx) {
+                                Text(navSeries[idx].day)
+                                    .font(.caption2)
+                                    .monospacedDigit()
+                            }
+                        }
                     }
                 }
                 .chartYAxis {
@@ -207,12 +222,10 @@ struct NavChartsView: View {
                                     if let plotFrame = proxy.plotFrame {
                                         let origin = geo[plotFrame].origin
                                         let xPos = location.x - origin.x
-                                        if let day: String = proxy.value(atX: xPos) {
-                                            hoveredDay = day
-                                        }
+                                        hoveredIndex = ChartAxisHelper.nearestIndex(atX: xPos, proxy: proxy, count: navSeries.count)
                                     }
                                 case .ended:
-                                    hoveredDay = nil
+                                    hoveredIndex = nil
                                 }
                             }
                     }
@@ -224,31 +237,42 @@ struct NavChartsView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 Chart {
-                    ForEach(navSeries) { pt in
+                    ForEach(Array(navSeries.enumerated()), id: \.offset) { idx, pt in
                         if let dd = pt.strategyDrawdown {
                             AreaMark(
-                                x: .value("日期", pt.day),
+                                x: .value("序号", idx),
                                 y: .value("回撤", dd * 100.0)
                             )
                             .foregroundStyle(Color(nsColor: .systemRed).opacity(0.18))
                             LineMark(
-                                x: .value("日期", pt.day),
+                                x: .value("序号", idx),
                                 y: .value("回撤", dd * 100.0)
                             )
                             .foregroundStyle(Color(nsColor: .systemRed).opacity(0.85))
                             .lineStyle(StrokeStyle(lineWidth: 1.5))
                         }
                     }
-                    if let hoveredDay {
-                        RuleMark(x: .value("当前", hoveredDay))
+                    if let hoveredIndex {
+                        RuleMark(x: .value("当前", hoveredIndex))
                             .foregroundStyle(Color.primary.opacity(0.35))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
                 }
+                .chartXScale(domain: 0...max(navSeries.count - 1, 1))
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 6)) { _ in
+                    AxisMarks(values: tickIndices) { value in
                         AxisGridLine()
-                        AxisValueLabel()
+                        AxisTick()
+                        AxisValueLabel(
+                            anchor: ChartAxisHelper.labelAnchor(index: value.as(Int.self), count: navSeries.count),
+                            collisionResolution: .greedy
+                        ) {
+                            if let idx = value.as(Int.self), navSeries.indices.contains(idx) {
+                                Text(navSeries[idx].day)
+                                    .font(.caption2)
+                                    .monospacedDigit()
+                            }
+                        }
                     }
                 }
                 .chartYAxis {
