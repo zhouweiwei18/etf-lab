@@ -310,32 +310,7 @@ struct GlassSegmentedControl<Value: Hashable>: View {
             HStack(spacing: 2) {
                 ForEach(options, id: \.self) { option in
                     let selected = selection == option
-                    Button {
-                        withAnimation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion)) {
-                            selection = option
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            if let sym = symbol?(option) {
-                                Image(systemName: sym)
-                                    .font(.caption2.weight(selected ? .semibold : .regular))
-                            }
-                            Text(label(option))
-                                .font(.caption.weight(selected ? .semibold : .medium))
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 10)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                        .foregroundStyle(selected ? Color.primary : Color.secondary)
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(GlassControlButtonStyle())
-                    .background {
-                        if selected {
-                            selectedIndicator
-                        }
-                    }
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    segmentButton(option: option, selected: selected)
                 }
             }
             .padding(3)
@@ -345,7 +320,7 @@ struct GlassSegmentedControl<Value: Hashable>: View {
                     .overlay {
                         Capsule()
                             .strokeBorder(
-                                Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                                Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10),
                                 lineWidth: 1
                             )
                             .allowsHitTesting(false)
@@ -370,37 +345,90 @@ struct GlassSegmentedControl<Value: Hashable>: View {
         .accessibilityLabel(title)
     }
 
+    @ViewBuilder
+    private func segmentButton(option: Value, selected: Bool) -> some View {
+        let fgColor = selected
+            ? (colorScheme == .dark ? Color.white : Color.black)
+            : Color.primary.opacity(0.76)
+
+        let labelContent = HStack(spacing: 4) {
+            if let sym = symbol?(option) {
+                Image(systemName: sym)
+                    .font(.caption2.weight(selected ? .semibold : .regular))
+            }
+            Text(label(option))
+                .font(.caption.weight(selected ? .semibold : .medium))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 28)
+        .foregroundStyle(fgColor)
+        .contentShape(Capsule())
+
+        Button {
+            withAnimation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion)) {
+                selection = option
+            }
+        } label: {
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *), !reduceTransparency {
+                if selected {
+                    labelContent
+                        .glassEffect(.regular.tint(Color.accentColor.opacity(colorScheme == .dark ? 0.30 : 0.14)).interactive(true), in: Capsule())
+                        .glassEffectID("selected-lens", in: indicator)
+                } else {
+                    labelContent
+                }
+            } else {
+                labelContent
+            }
+            #else
+            labelContent
+            #endif
+        }
+        .buttonStyle(GlassControlButtonStyle())
+        .background {
+            if selected {
+                #if compiler(>=6.2)
+                if #available(macOS 26.0, *), !reduceTransparency {
+                    EmptyView()
+                } else {
+                    fallbackIndicator
+                }
+                #else
+                fallbackIndicator
+                #endif
+            }
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var trackFillColor: Color {
         if reduceTransparency {
             return Color(nsColor: .controlBackgroundColor)
         }
-        return Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.06)
-    }
-
-    @ViewBuilder
-    private var selectedIndicator: some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *), !reduceTransparency {
-            Capsule()
-                .fill(Color.accentColor.opacity(0.14))
-                .glassEffect(.regular.tint(Color.accentColor.opacity(0.20)).interactive(true), in: Capsule())
-                .glassEffectID("selected-lens", in: indicator)
-                .matchedGeometryEffect(id: "selected", in: indicator)
-                .allowsHitTesting(false)
-        } else {
-            fallbackIndicator
-        }
-        #else
-        fallbackIndicator
-        #endif
+        return Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.075)
     }
 
     private var fallbackIndicator: some View {
         Capsule()
-            .fill(reduceTransparency ? Color(nsColor: .selectedControlColor) : Color.accentColor.opacity(0.18))
+            .fill(
+                reduceTransparency
+                    ? Color(nsColor: .selectedControlColor)
+                    : (colorScheme == .dark ? Color.white.opacity(0.18) : Color.white)
+            )
             .overlay {
-                Capsule().strokeBorder(Color.accentColor.opacity(0.34), lineWidth: 1)
+                Capsule()
+                    .strokeBorder(
+                        colorScheme == .dark ? Color.white.opacity(0.24) : Color.black.opacity(0.10),
+                        lineWidth: 1
+                    )
             }
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.24 : 0.08),
+                radius: 3,
+                y: 1
+            )
             .matchedGeometryEffect(id: "selected", in: indicator)
             .allowsHitTesting(false)
     }
@@ -416,9 +444,6 @@ struct GlassSelect<Value: Hashable>: View {
     var symbol: String? = nil
     var minWidth: CGFloat? = nil
 
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         Menu {
             Picker(title, selection: $selection) {
@@ -428,30 +453,23 @@ struct GlassSelect<Value: Hashable>: View {
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
                 Text(label(selection))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .contentTransition(.numericText())
-                Spacer(minLength: 2)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
             }
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 10)
-            .frame(minWidth: minWidth, minHeight: 28)
-            .liquidGlass(in: Capsule(), interactive: true)
-            .scaleEffect(hovering && !reduceMotion ? 1.01 : 1.0)
-            .animation(GlassTokens.animation(GlassTokens.snappySpring, reduceMotion: reduceMotion), value: hovering)
-            .onHover { hovering = $0 }
+            .frame(minWidth: minWidth)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .menuStyle(.button)
+        .menuIndicator(.visible)
+        .liquidGlassButton(.regular)
+        .controlSize(.regular)
         .fixedSize()
         .accessibilityLabel(title)
         .accessibilityValue(label(selection))
@@ -468,6 +486,7 @@ struct GlassSearchField: View {
     @Namespace private var searchNS
     @FocusState private var isFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GlassContainer(spacing: 6) {
@@ -479,6 +498,7 @@ struct GlassSearchField: View {
                     TextField(prompt, text: $text)
                         .textFieldStyle(.plain)
                         .font(.caption)
+                        .foregroundStyle(.primary)
                         .focused($isFocused)
                 }
                 .padding(.horizontal, 10)
@@ -488,6 +508,16 @@ struct GlassSearchField: View {
                     interactive: true,
                     tint: isFocused ? Color.accentColor.opacity(0.12) : nil
                 )
+                .overlay {
+                    Capsule()
+                        .strokeBorder(
+                            isFocused
+                                ? Color.accentColor.opacity(0.45)
+                                : Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.11),
+                            lineWidth: 1
+                        )
+                        .allowsHitTesting(false)
+                }
                 .liquidGlassID("field", in: searchNS)
 
                 if !text.isEmpty {
@@ -498,11 +528,17 @@ struct GlassSearchField: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.primary)
                             .frame(width: 26, height: 26)
                             .contentShape(Circle())
                     }
                     .buttonStyle(GlassControlButtonStyle())
                     .liquidGlass(in: Circle(), interactive: true)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
                     .liquidGlassID("clear", in: searchNS)
                     .liquidGlassTransition(.matchedGeometry)
                     .help("清除搜索关键词")
@@ -539,6 +575,7 @@ struct GlassChipToggle: View {
 
 private struct GlassChipToggleStyle: ToggleStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -550,18 +587,28 @@ private struct GlassChipToggleStyle: ToggleStyle {
             HStack(spacing: 5) {
                 Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(configuration.isOn ? Color.accentColor : .secondary)
+                    .foregroundStyle(configuration.isOn ? Color.accentColor : Color.primary.opacity(0.65))
                     .contentTransition(.symbolEffect(.replace))
                 configuration.label
-                    .foregroundStyle(configuration.isOn ? Color.primary : Color.secondary)
+                    .foregroundStyle(configuration.isOn ? Color.primary : Color.primary.opacity(0.80))
             }
             .padding(.horizontal, 10)
             .frame(minHeight: 28)
             .liquidGlass(
                 in: Capsule(),
                 interactive: true,
-                tint: configuration.isOn ? Color.accentColor.opacity(0.18) : nil
+                tint: configuration.isOn ? Color.accentColor.opacity(0.15) : nil
             )
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        configuration.isOn
+                            ? Color.accentColor.opacity(0.28)
+                            : Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10),
+                        lineWidth: 1
+                    )
+                    .allowsHitTesting(false)
+            }
         }
         .buttonStyle(GlassControlButtonStyle())
         .scaleEffect(hovering && !reduceMotion ? 1.01 : 1.0)
@@ -578,39 +625,41 @@ struct GlassFloatingBanner: View {
     let isError: Bool
     let onDismiss: () -> Void
 
-    @Namespace private var bannerNS
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        GlassContainer(spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(isError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
-                Text(message)
-                    .font(.callout.weight(.medium))
-                    .lineLimit(2)
+        HStack(spacing: 10) {
+            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(isError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
+            Text(message)
+                .font(.callout.weight(.medium))
+                .lineLimit(2)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.caption2.weight(.semibold))
-                        .frame(width: 24, height: 24)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(GlassControlButtonStyle())
-                .liquidGlass(in: Circle(), interactive: true)
-                .liquidGlassID("dismiss", in: bannerNS)
-                .accessibilityLabel("关闭提示")
+                    .frame(width: 24, height: 24)
+                    .background(Color.primary.opacity(0.10), in: Circle())
+                    .contentShape(Circle())
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .frame(maxWidth: 680)
-            .liquidGlass(
-                in: Capsule(),
-                tint: (isError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen)).opacity(0.14)
-            )
-            .liquidGlassID("banner", in: bannerNS)
+            .buttonStyle(GlassControlButtonStyle())
+            .accessibilityLabel("关闭提示")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 680)
+        .liquidGlass(
+            in: Capsule(),
+            tint: (isError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen)).opacity(0.14)
+        )
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10), lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)

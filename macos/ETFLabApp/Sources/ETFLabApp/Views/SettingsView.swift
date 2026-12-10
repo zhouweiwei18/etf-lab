@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     enum SettingsTab: String, CaseIterable, Identifiable {
         case general = "通用"
-        case ai = "AI 模型 (DeepSeek)"
+        case ai = "AI 模型"
         case display = "显示与配色"
         case storage = "数据目录"
 

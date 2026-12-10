@@ -7,7 +7,6 @@ struct PaperTradingView: View {
     @State private var orderFilter: String = "all"
     @State private var cancelCandidate: PaperOrderRow?
     @State private var isCancelling = false
-    @Namespace private var tabNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum PaperTab: String, CaseIterable, Identifiable {
@@ -181,38 +180,34 @@ struct PaperTradingView: View {
     }
 
     private var tabBar: some View {
-        GlassContainer(spacing: 10) {
-            HStack {
-                GlassSegmentedControl(title: "分区", selection: $activeTab, options: PaperTab.allCases, label: { $0.rawValue })
-                    .frame(maxWidth: 420)
-                    .liquidGlassID("paper-tabs", in: tabNS)
+        HStack {
+            GlassSegmentedControl(title: "分区", selection: $activeTab, options: PaperTab.allCases, label: { $0.rawValue })
+                .frame(maxWidth: 420)
 
-                Spacer()
+            Spacer()
 
-                if activeTab == .orders {
-                    GlassSelect(
-                        title: "委托状态",
-                        selection: $orderFilter,
-                        options: ["all", "open", "filled", "cancelled", "rejected", "expired"],
-                        label: { key in
-                            switch key {
-                            case "open": "进行中"
-                            case "filled": "已成交"
-                            case "cancelled": "已撤单"
-                            case "rejected": "已拒绝"
-                            case "expired": "已到期"
-                            default: "全部状态"
-                            }
-                        },
-                        symbol: "line.3.horizontal.decrease.circle",
-                        minWidth: 105
-                    )
-                    .liquidGlassID("order-filter", in: tabNS)
-                    .liquidGlassTransition(.matchedGeometry)
-                }
+            if activeTab == .orders {
+                GlassSelect(
+                    title: "委托状态",
+                    selection: $orderFilter,
+                    options: ["all", "open", "filled", "cancelled", "rejected", "expired"],
+                    label: { key in
+                        switch key {
+                        case "open": "进行中"
+                        case "filled": "已成交"
+                        case "cancelled": "已撤单"
+                        case "rejected": "已拒绝"
+                        case "expired": "已到期"
+                        default: "全部状态"
+                        }
+                    },
+                    symbol: "line.3.horizontal.decrease.circle",
+                    minWidth: 105
+                )
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
             }
-            .animation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion), value: activeTab)
         }
+        .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: activeTab)
     }
 
     @ViewBuilder

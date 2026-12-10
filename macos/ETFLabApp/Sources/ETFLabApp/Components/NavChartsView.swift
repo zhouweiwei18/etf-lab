@@ -90,12 +90,10 @@ struct NavChartsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                GlassContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        GlassChipToggle(title: "买卖日标记", systemImage: "mappin.and.ellipse", isOn: $showTradeMarkers)
-                        GlassSegmentedControl(title: "视图模式", selection: $displayAsReturn, options: [false, true], label: { $0 ? "累计收益率（%）" : "净值（元）" })
-                            .frame(width: 230)
-                    }
+                HStack(spacing: 8) {
+                    GlassChipToggle(title: "买卖日标记", systemImage: "mappin.and.ellipse", isOn: $showTradeMarkers)
+                    GlassSegmentedControl(title: "视图模式", selection: $displayAsReturn, options: [false, true], label: { $0 ? "累计收益率（%）" : "净值（元）" })
+                        .frame(width: 230)
                 }
             }
 
