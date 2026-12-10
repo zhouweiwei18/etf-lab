@@ -28,7 +28,7 @@
 
 ### 方式一：直接下载安装包（推荐）
 
-前往 [GitHub Releases 最新版本](https://github.com/zhouweiwei18/agent-demo/releases/latest) 下载 `ETF-Lab-v0.1.0-arm64.dmg`（或直链：[ETF-Lab-v0.1.0-arm64.dmg](https://github.com/zhouweiwei18/agent-demo/releases/download/v0.1.0/ETF-Lab-v0.1.0-arm64.dmg)）。
+前往 [GitHub Releases 最新版本](https://github.com/zhouweiwei18/agent-demo/releases/latest) 下载该版本的 `ETF-Lab-v版本号-arm64.dmg`。
 
 1. 可选：下载同页发布的 `SHA256SUMS.txt` 并校验镜像完整性：
    ```sh
@@ -113,6 +113,8 @@ flowchart LR
 - **`monthly-v1`（固定周期定投）**：每月初首个交易日对 `SH.510300` 执行固定上限（¥5,000）买入。
 
 ---
+
+桌面端逐项操作、DeepSeek 配置与排错步骤见 [ETF 量化实验室操作手册](USER_GUIDE.md)。
 
 ## 开发者指南
 

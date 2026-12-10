@@ -4,16 +4,11 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var store: AppStore
     @State private var prefs = Preferences.shared
-    @State private var deepseekKeyInput = ""
-    @State private var keyStatusMessage: String?
-    @State private var keyStatusIsError = false
-    @State private var isTestingKey = false
-
     var body: some View {
         TabView {
             generalTab
                 .tabItem { Label("通用", systemImage: "gearshape") }
-            aiTab
+            DeepSeekSettingsForm(store: store)
                 .tabItem { Label("AI 模型 (DeepSeek)", systemImage: "sparkles") }
             displayTab
                 .tabItem { Label("显示与配色", systemImage: "paintpalette") }
@@ -22,9 +17,6 @@ struct SettingsView: View {
         }
         .frame(width: 540, height: 350)
         .padding(16)
-        .onAppear {
-            deepseekKeyInput = prefs.readDeepSeekKey()
-        }
     }
 
     private var generalTab: some View {
@@ -38,56 +30,6 @@ struct SettingsView: View {
                 .onChange(of: prefs.notificationsEnabled) { _, enabled in
                     if enabled { store.requestNotificationPermissionIfAppropriate() }
                 }
-        }
-        .formStyle(.grouped)
-    }
-
-    private var aiTab: some View {
-        Form {
-            SecureField("DeepSeek API Key", text: $deepseekKeyInput, prompt: Text("sk-..."))
-            Text("API Key 仅加密保存在本机 macOS Keychain（钥匙串），绝不写入数据库或日志文件。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Picker("推理模型", selection: $prefs.deepseekModel) {
-                Text("deepseek-chat（标准极速）").tag("deepseek-chat")
-                Text("deepseek-reasoner（深度推理 R1）").tag("deepseek-reasoner")
-            }
-
-            TextField("API Base URL", text: $prefs.deepseekBaseURL)
-
-            HStack {
-                Button("保存密钥") {
-                    if prefs.saveDeepSeekKey(deepseekKeyInput) {
-                        keyStatusMessage = prefs.hasDeepSeekKey ? "已安全保存至 macOS Keychain" : "已从 Keychain 清除密钥"
-                        keyStatusIsError = false
-                    } else {
-                        keyStatusMessage = "保存 Keychain 失败"
-                        keyStatusIsError = true
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button(isTestingKey ? "正在测试…" : "测试连通性") {
-                    testDeepSeek()
-                }
-                .disabled(isTestingKey || deepseekKeyInput.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                if prefs.hasDeepSeekKey {
-                    Button("清除密钥", role: .destructive) {
-                        deepseekKeyInput = ""
-                        prefs.saveDeepSeekKey("")
-                        keyStatusMessage = "已清除密钥"
-                        keyStatusIsError = false
-                    }
-                }
-            }
-
-            if let keyStatusMessage {
-                Text(keyStatusMessage)
-                    .font(.caption)
-                    .foregroundStyle(keyStatusIsError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
-            }
         }
         .formStyle(.grouped)
     }
@@ -125,6 +67,76 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
     }
+}
+
+struct DeepSeekSettingsForm: View {
+    @Bindable var store: AppStore
+    @State private var prefs = Preferences.shared
+    @State private var deepseekKeyInput = ""
+    @State private var keyStatusMessage: String?
+    @State private var keyStatusIsError = false
+    @State private var isTestingKey = false
+
+    private var trimmedKey: String {
+        deepseekKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        Form {
+            SecureField("DeepSeek API Key", text: $deepseekKeyInput, prompt: Text("sk-..."))
+            Text(prefs.hasDeepSeekKey ? "已配置密钥。留空可测试已保存的密钥，输入新密钥可替换。" : "粘贴密钥后点击「保存密钥」，保存位置为本机 macOS 钥匙串。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Picker("推理模型", selection: $prefs.deepseekModel) {
+                Text("deepseek-chat（标准极速）").tag("deepseek-chat")
+                Text("deepseek-reasoner（深度推理 R1）").tag("deepseek-reasoner")
+            }
+
+            TextField("API Base URL", text: $prefs.deepseekBaseURL)
+
+            HStack {
+                Button("保存密钥") {
+                    if prefs.saveDeepSeekKey(deepseekKeyInput) {
+                        deepseekKeyInput = ""
+                        keyStatusMessage = "已保存至 macOS 钥匙串"
+                        keyStatusIsError = false
+                    } else {
+                        keyStatusMessage = "无法保存到 macOS 钥匙串，请检查登录钥匙串是否已解锁"
+                        keyStatusIsError = true
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTestingKey || trimmedKey.isEmpty)
+
+                Button(isTestingKey ? "正在测试…" : "测试连通性") {
+                    testDeepSeek()
+                }
+                .disabled(isTestingKey || (trimmedKey.isEmpty && !prefs.hasDeepSeekKey))
+
+                if prefs.hasDeepSeekKey {
+                    Button("清除密钥", role: .destructive) {
+                        if prefs.saveDeepSeekKey("") {
+                            deepseekKeyInput = ""
+                            keyStatusMessage = "已清除钥匙串中的密钥"
+                            keyStatusIsError = false
+                        } else {
+                            keyStatusMessage = "无法清除密钥，请检查 macOS 钥匙串访问权限"
+                            keyStatusIsError = true
+                        }
+                    }
+                    .disabled(isTestingKey)
+                }
+            }
+
+            if let keyStatusMessage {
+                Text(keyStatusMessage)
+                    .font(.caption)
+                    .foregroundStyle(keyStatusIsError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
+            }
+        }
+        .formStyle(.grouped)
+    }
 
     private func testDeepSeek() {
         guard let client = store.client else {
@@ -132,16 +144,23 @@ struct SettingsView: View {
             keyStatusIsError = true
             return
         }
-        prefs.saveDeepSeekKey(deepseekKeyInput)
+        let key = trimmedKey.isEmpty ? prefs.readDeepSeekKey() : trimmedKey
+        guard !key.isEmpty else {
+            keyStatusMessage = "无法读取已保存的密钥，请检查钥匙串权限或重新输入"
+            keyStatusIsError = true
+            return
+        }
+        let model = prefs.deepseekModel
+        let baseURL = prefs.deepseekBaseURL
         isTestingKey = true
         keyStatusMessage = nil
         Task {
             defer { isTestingKey = false }
             do {
                 let res = try await client.testDeepSeekConnection(
-                    apiKey: deepseekKeyInput,
-                    baseURL: prefs.deepseekBaseURL,
-                    model: prefs.deepseekModel
+                    apiKey: key,
+                    baseURL: baseURL,
+                    model: model
                 )
                 keyStatusMessage = "连接成功（\(res.model)）"
                 keyStatusIsError = false

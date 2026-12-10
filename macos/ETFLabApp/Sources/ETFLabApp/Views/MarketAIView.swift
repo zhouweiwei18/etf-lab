@@ -6,6 +6,7 @@ struct MarketAIView: View {
     @State private var prefs = Preferences.shared
 
     @State private var chartMode: ChartMode = .intraday
+    @State private var showDeepSeekSettings = false
     @State private var showAddSymbolSheet = false
     @State private var newSymbolInput = ""
     @State private var addSymbolError: String?
@@ -19,6 +20,11 @@ struct MarketAIView: View {
     @State private var deepSeekBaseDay: String?
     @State private var deepSeekError: String?
     @State private var showReasoning = false
+
+    private struct DetailTaskID: Equatable {
+        let client: ObjectIdentifier?
+        let symbol: String?
+    }
 
     enum ChartMode: String, CaseIterable, Identifiable {
         case intraday = "当日分时"
@@ -36,23 +42,34 @@ struct MarketAIView: View {
         .sheet(isPresented: $showAddSymbolSheet) {
             addSymbolSheet
         }
-        .task(id: store.selectedMarketSymbol) {
-            if let sym = store.selectedMarketSymbol {
-                deepSeekAnalysis = nil
-                deepSeekError = nil
-                await store.refreshMarketDetail(sym)
+        .sheet(isPresented: $showDeepSeekSettings) {
+            VStack(alignment: .leading) {
+                Text("配置 DeepSeek").font(.headline)
+                DeepSeekSettingsForm(store: store)
+                Button("完成") { showDeepSeekSettings = false }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(16)
+            .frame(width: 540, height: 375)
+        }
+        .task(id: DetailTaskID(client: store.client.map(ObjectIdentifier.init), symbol: store.selectedMarketSymbol)) {
+            deepSeekAnalysis = nil
+            deepSeekError = nil
+            deepSeekBaseDay = nil
+            hoveredIntradayTime = nil
+            hoveredKlineDay = nil
+            if let symbol = store.selectedMarketSymbol {
+                await store.refreshMarketDetail(symbol)
             }
         }
-        .task {
+        .task(id: store.client.map(ObjectIdentifier.init)) {
+            guard store.client != nil else { return }
             await store.refreshWatchlist()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(15))
                 if Task.isCancelled { break }
                 if prefs.marketAutoRefresh && store.selectedSection == .market {
-                    await store.refreshWatchlist()
-                    if let sym = store.selectedMarketSymbol {
-                        await store.refreshMarketDetail(sym)
-                    }
+                    await store.refreshCurrentSection()
                 }
             }
         }
@@ -64,6 +81,13 @@ struct MarketAIView: View {
                 Text("自选 ETF")
                     .font(.headline)
                 Spacer()
+                Button {
+                    showDeepSeekSettings = true
+                } label: {
+                    Image(systemName: "key")
+                }
+                .help("配置 DeepSeek API Key")
+                .accessibilityLabel("配置 DeepSeek API Key")
                 Toggle("自动刷新", isOn: $prefs.marketAutoRefresh)
                     .toggleStyle(.checkbox)
                     .font(.caption)
@@ -103,8 +127,16 @@ struct MarketAIView: View {
                         .contextMenu {
                             Button("移除自选", role: .destructive) {
                                 Task {
-                                    try? await store.client?.removeWatchlistSymbol(item.symbol)
-                                    await store.refreshWatchlist()
+                                    guard let client = store.client else {
+                                        store.showRequestError(APIClientError.notConnected)
+                                        return
+                                    }
+                                    do {
+                                        try await client.removeWatchlistSymbol(item.symbol)
+                                        await store.refreshWatchlist()
+                                    } catch {
+                                        store.showRequestError(error)
+                                    }
                                 }
                             }
                         }
@@ -155,9 +187,23 @@ struct MarketAIView: View {
 
     @ViewBuilder
     private var detailPane: some View {
-        if let detail = store.marketDetail {
+        if store.client == nil {
+            EmptyStateView(
+                title: "本地引擎尚未就绪", systemImage: "bolt.slash",
+                description: "可在工具栏的引擎状态菜单中启动引擎。"
+            )
+        } else if store.selectedMarketSymbol == nil {
+            EmptyStateView(
+                title: "请添加或选择自选 ETF", systemImage: "chart.line.uptrend.xyaxis",
+                description: "点击自选列表中的加号添加标的。"
+            )
+        } else if let detail = store.marketDetail, detail.symbol == store.selectedMarketSymbol {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let error = store.marketDetailError {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
                     quoteHeaderCard(detail)
                     chartCard(detail)
                     quantForecastCard(detail)
@@ -166,6 +212,12 @@ struct MarketAIView: View {
                 }
                 .padding(18)
             }
+        } else if let error = store.marketDetailError {
+            EmptyStateView(
+                title: "行情加载失败", systemImage: "exclamationmark.triangle",
+                description: error, actionTitle: "重试",
+                action: { Task { await store.refreshCurrentSection() } }
+            )
         } else {
             ProgressView("正在加载实时行情与定量 AI 预测…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -241,19 +293,20 @@ struct MarketAIView: View {
         }
     }
 
+    private func axisLabels(_ values: [String]) -> [String] {
+        let count = min(values.count, 5)
+        guard count > 1 else { return values }
+        return (0..<count).map { values[$0 * (values.count - 1) / (count - 1)] }
+    }
+
     private func chartCard(_ detail: MarketDetailResponse) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(chartMode == .intraday ? "当日分时走势 (\(detail.intraday.date))" : "近一年日线与均线（前复权）")
                     .font(.headline)
                 Spacer()
-                Picker("图表模式", selection: $chartMode) {
-                    ForEach(ChartMode.allCases) { m in
-                        Text(m.rawValue).tag(m)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 200)
+                GlassSegmentedControl(title: "图表模式", selection: $chartMode, options: ChartMode.allCases, label: { $0.rawValue })
+                    .frame(width: 210)
             }
 
             if chartMode == .intraday {
@@ -293,11 +346,6 @@ struct MarketAIView: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
                 ForEach(points) { pt in
-                    AreaMark(
-                        x: .value("时间", pt.time),
-                        y: .value("价格", pt.price)
-                    )
-                    .foregroundStyle(Color(nsColor: .systemBlue).opacity(0.14))
                     LineMark(
                         x: .value("时间", pt.time),
                         y: .value("价格", pt.price)
@@ -312,7 +360,7 @@ struct MarketAIView: View {
             }
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 6)) { _ in
+                AxisMarks(values: axisLabels(points.map(\.time))) { _ in
                     AxisGridLine()
                     AxisValueLabel()
                 }
@@ -413,7 +461,7 @@ struct MarketAIView: View {
             }
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 6)) { _ in
+                AxisMarks(values: axisLabels(rows.map(\.day))) { _ in
                     AxisGridLine()
                     AxisValueLabel()
                 }
@@ -546,8 +594,8 @@ struct MarketAIView: View {
                     .controlSize(.small)
                     .disabled(isAnalyzingDeepSeek || detail.quote == nil)
                 } else {
-                    SettingsLink {
-                        Text("配置 DeepSeek API Key…")
+                    Button("配置 DeepSeek API Key…") {
+                        showDeepSeekSettings = true
                     }
                     .controlSize(.small)
                 }
@@ -707,7 +755,10 @@ struct MarketAIView: View {
     }
 
     private func submitAddSymbol() {
-        guard let client = store.client else { return }
+        guard let client = store.client else {
+            addSymbolError = APIClientError.notConnected.localizedDescription
+            return
+        }
         addSymbolError = nil
         isAddingSymbol = true
         let raw = newSymbolInput
@@ -726,7 +777,13 @@ struct MarketAIView: View {
     private func runDeepSeekAnalysis(symbol: String) {
         guard let client = store.client else { return }
         let key = prefs.readDeepSeekKey()
+        guard !key.isEmpty else {
+            deepSeekError = "无法读取 DeepSeek 密钥，请检查钥匙串或重新配置"
+            return
+        }
         deepSeekError = nil
+        deepSeekAnalysis = nil
+        deepSeekBaseDay = nil
         isAnalyzingDeepSeek = true
         Task {
             defer { isAnalyzingDeepSeek = false }
@@ -737,10 +794,13 @@ struct MarketAIView: View {
                     baseURL: prefs.deepseekBaseURL,
                     model: prefs.deepseekModel
                 )
+                guard store.selectedMarketSymbol == symbol, store.client === client else { return }
                 deepSeekAnalysis = res.analysis
                 deepSeekBaseDay = res.baseDay
                 await store.refreshMarketDetail(symbol)
             } catch {
+                guard store.selectedMarketSymbol == symbol, store.client === client,
+                      !APIClientError.isCancellation(error) else { return }
                 deepSeekError = error.localizedDescription
             }
         }

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct MainSplitView: View {
     @Bindable var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showEnginePopover = false
 
     var body: some View {
@@ -47,11 +48,13 @@ struct MainSplitView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background((store.bannerIsError ? Color.red : Color.green).opacity(0.12))
+                    .transition(reduceMotion ? .identity : .opacity)
                 }
 
                 detailContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: store.bannerMessage != nil)
             .navigationTitle(store.selectedSection.title)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -66,10 +69,10 @@ struct MainSplitView: View {
                                 .font(.caption.weight(.medium))
                         }
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.primary.opacity(0.06), in: Capsule())
+                        .padding(.vertical, 5)
+                        .modifier(GlassSurface(interactive: true))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassControlButtonStyle())
                     .popover(isPresented: $showEnginePopover, arrowEdge: .bottom) {
                         EnginePopoverContent(store: store)
                     }
@@ -105,7 +108,7 @@ struct MainSplitView: View {
                         .buttonStyle(.borderedProminent)
                     } else if store.selectedSection == .strategies {
                         Button {
-                            store.showNewAccountSheet = true
+                            store.openNewAccount()
                         } label: {
                             Label("新建账户", systemImage: "person.badge.plus")
                         }
@@ -113,6 +116,12 @@ struct MainSplitView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: Binding(
+            get: { store.newAccountStrategy != nil },
+            set: { if !$0 { store.newAccountStrategy = nil } }
+        )) {
+            NewAccountSheet(store: store, initialStrategy: store.newAccountStrategy ?? "momentum")
         }
         .sheet(isPresented: $store.showNewStudySheet) {
             NewStudySheet(store: store)

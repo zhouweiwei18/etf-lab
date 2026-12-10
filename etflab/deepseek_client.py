@@ -2,6 +2,7 @@
 import json
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
@@ -49,9 +50,20 @@ def _chat_completion(
     if not token:
         raise DeepSeekError("尚未配置 DeepSeek API Key，请先在「偏好设置 → AI 模型」中填写并保存")
 
-    endpoint = base_url.strip().rstrip("/") + "/chat/completions"
+    try:
+        base = urllib.parse.urlsplit(base_url.strip() or DEFAULT_BASE_URL)
+        if (base.scheme not in {"http", "https"} or not base.hostname or base.username is not None
+                or base.query or base.fragment or base.port == 0
+                or any(character.isspace() for character in base.geturl())):
+            raise ValueError
+    except ValueError as exc:
+        raise DeepSeekError("API Base URL 无效，请填写接口根地址，例如 https://api.deepseek.com/v1") from exc
+    path = base.path.rstrip("/")
+    if not path.endswith("/chat/completions"):
+        path += "/chat/completions"
+    endpoint = base._replace(path=path).geturl()
     body: dict = {
-        "model": (model or DEFAULT_MODEL).strip(),
+        "model": model.strip() or DEFAULT_MODEL,
         "messages": messages,
         "max_tokens": max_tokens,
     }
@@ -102,11 +114,14 @@ def test_connection(*, api_key: str, base_url: str = DEFAULT_BASE_URL, model: st
         messages=[
             {"role": "user", "content": "请只回复 JSON: {\"ok\": true, \"reply\": \"connected\"}"}
         ],
-        max_tokens=40,
-        timeout=15.0,
+        max_tokens=512,
+        timeout=30.0,
         require_json=False,
     )
-    return {"ok": True, "model": (model or DEFAULT_MODEL).strip(), "reply": content.strip()[:120]}
+    reply = content.strip()
+    if not reply:
+        raise DeepSeekError("DeepSeek 已响应，但未返回最终答复，请确认所选模型可用")
+    return {"ok": True, "model": model.strip() or DEFAULT_MODEL, "reply": reply[:120]}
 
 
 def analyze_symbol(

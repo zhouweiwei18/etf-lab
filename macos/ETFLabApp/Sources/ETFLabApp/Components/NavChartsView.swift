@@ -93,12 +93,8 @@ struct NavChartsView: View {
                 Toggle("显示买卖日标记", isOn: $showTradeMarkers)
                     .toggleStyle(.checkbox)
                     .font(.caption)
-                Picker("视图模式", selection: $displayAsReturn) {
-                    Text("净值（元）").tag(false)
-                    Text("累计收益率（%）").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 220)
+                GlassSegmentedControl(title: "视图模式", selection: $displayAsReturn, options: [false, true], label: { $0 ? "累计收益率（%）" : "净值（元）" })
+                    .frame(width: 230)
             }
 
             if let hovered = hoveredPoint {

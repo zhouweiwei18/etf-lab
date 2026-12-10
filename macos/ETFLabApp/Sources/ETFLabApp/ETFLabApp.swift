@@ -37,7 +37,7 @@ struct ETFLabApp: App {
 
                 Button("新建模拟账户…") {
                     appDelegate.store.selectedSection = .strategies
-                    appDelegate.store.showNewAccountSheet = true
+                    appDelegate.store.openNewAccount()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
 

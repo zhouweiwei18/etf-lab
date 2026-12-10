@@ -58,23 +58,20 @@ struct ResearchLabView: View {
     private var leftListPane: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Picker("状态", selection: $filterState) {
-                    Text("全部状态").tag("all")
-                    Text("已完成").tag("done")
-                    Text("执行中").tag("running")
-                    Text("排队中").tag("queued")
-                    Text("失败").tag("failed")
+                GlassSelect(title: "状态", selection: $filterState,
+                            options: ["all", "done", "running", "queued", "failed"]) { state in
+                    switch state {
+                    case "done": "已完成"
+                    case "running": "执行中"
+                    case "queued": "排队中"
+                    case "failed": "失败"
+                    default: "全部状态"
+                    }
                 }
-                .labelsHidden()
-                .frame(width: 105)
 
-                Picker("模式", selection: $filterMode) {
-                    Text("全部模式").tag("all")
-                    Text("日线近似").tag("daily")
-                    Text("分钟回放").tag("replay")
+                GlassSelect(title: "模式", selection: $filterMode, options: ["all", "daily", "replay"]) { mode in
+                    mode == "all" ? "全部模式" : Formatters.modeName(mode)
                 }
-                .labelsHidden()
-                .frame(width: 105)
 
                 Spacer()
 

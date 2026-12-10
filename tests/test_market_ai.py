@@ -284,6 +284,33 @@ class MarketAITests(unittest.TestCase):
             self.assertEqual(history["stats"]["evaluated"], 1)
             self.assertIsNotNone(history["forecasts"][0]["target_day"])
 
+    def test_deepseek_connection_validates_address_and_requires_final_reply(self):
+        from etflab.deepseek_client import test_connection as check_connection
+
+        with patch("urllib.request.urlopen") as request:
+            with self.assertRaisesRegex(DeepSeekError, "API Base URL"):
+                check_connection(api_key="test-key", base_url="api.deepseek.com/v1")
+            request.assert_not_called()
+
+            response = request.return_value.__enter__.return_value
+            response.read.return_value = json.dumps({
+                "choices": [{"message": {"content": "", "reasoning_content": "partial"}}],
+            }).encode()
+            with self.assertRaisesRegex(DeepSeekError, "未返回最终答复"):
+                check_connection(api_key="test-key", model="deepseek-reasoner")
+
+            response.read.return_value = json.dumps({
+                "choices": [{"message": {"content": '{"ok": true}'}}],
+            }).encode()
+            result = check_connection(
+                api_key=" test-key ", base_url=" https://api.deepseek.com/v1/chat/completions ",
+                model="deepseek-reasoner",
+            )
+            self.assertTrue(result["ok"])
+            outgoing = request.call_args.args[0]
+            self.assertEqual(outgoing.full_url, "https://api.deepseek.com/v1/chat/completions")
+            self.assertEqual(outgoing.get_header("Authorization"), "Bearer test-key")
+
     def test_deepseek_client_and_market_ai_api_endpoints(self):
         with self.assertRaises(DeepSeekError):
             analyze_symbol(

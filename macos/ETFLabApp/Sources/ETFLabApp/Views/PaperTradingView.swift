@@ -46,7 +46,7 @@ struct PaperTradingView: View {
                     actionTitle: "前往策略中心创建…",
                     action: {
                         store.selectedSection = .strategies
-                        store.showNewAccountSheet = true
+                        store.openNewAccount()
                     }
                 )
             } else {
@@ -68,6 +68,9 @@ struct PaperTradingView: View {
                     }
                 }
             }
+        }
+        .onChange(of: store.selectedAccountId) { _, _ in
+            cancelCandidate = nil
         }
         .inspector(isPresented: $store.showInspector) {
             orderInspector
@@ -169,13 +172,8 @@ struct PaperTradingView: View {
 
     private var tabBar: some View {
         HStack {
-            Picker("分区", selection: $activeTab) {
-                ForEach(PaperTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 420)
+            GlassSegmentedControl(title: "分区", selection: $activeTab, options: PaperTab.allCases, label: { $0.rawValue })
+                .frame(maxWidth: 420)
 
             Spacer()
 

@@ -5,7 +5,6 @@ struct StrategiesView: View {
 
     @State private var stopCandidate: StrategyAccountRow?
     @State private var pendingActionAccount: String?
-    @State private var newAccountPrefillStrategy: String = "momentum"
 
     var body: some View {
         ScrollView {
@@ -14,9 +13,6 @@ struct StrategiesView: View {
                 accountsSection
             }
             .padding(20)
-        }
-        .sheet(isPresented: $store.showNewAccountSheet) {
-            NewAccountSheet(store: store, initialStrategy: newAccountPrefillStrategy)
         }
         .alert("确认永久停止该模拟账户？", isPresented: Binding(
             get: { stopCandidate != nil },
@@ -76,8 +72,7 @@ struct StrategiesView: View {
                                     store.openNewStudy(prefillStrategy: item.id)
                                 }
                                 Button("新建模拟账户…") {
-                                    newAccountPrefillStrategy = item.id
-                                    store.showNewAccountSheet = true
+                                    store.openNewAccount(strategy: item.id)
                                 }
                                 .buttonStyle(.borderedProminent)
                             }
@@ -99,12 +94,11 @@ struct StrategiesView: View {
                 Text("模拟账户状态与控制")
                     .font(.headline)
                 Spacer()
-                Button("新建模拟账户…") {
-                    newAccountPrefillStrategy = "momentum"
-                    store.showNewAccountSheet = true
+                if let data = store.strategiesData, !data.accounts.isEmpty {
+                    Button("新建模拟账户…") { store.openNewAccount() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
             }
 
             let accounts = store.strategiesData?.accounts ?? []
@@ -114,7 +108,7 @@ struct StrategiesView: View {
                     systemImage: "person.crop.circle.badge.plus",
                     description: "创建模拟账户后，调度进程会在每日收盘和交易窗口内自动评估信号并记账。",
                     actionTitle: "新建模拟账户…",
-                    action: { store.showNewAccountSheet = true }
+                    action: { store.openNewAccount() }
                 )
                 .frame(height: 220)
             } else {
@@ -206,7 +200,7 @@ struct StrategiesView: View {
                     store.showBanner("操作失败：\(res.result ?? "未知错误")", isError: true)
                 }
             } catch {
-                store.showBanner(error.localizedDescription, isError: true)
+                store.showRequestError(error)
             }
         }
     }
@@ -221,7 +215,7 @@ struct StrategiesView: View {
     }
 }
 
-private struct NewAccountSheet: View {
+struct NewAccountSheet: View {
     @Bindable var store: AppStore
     let initialStrategy: String
     @Environment(\.dismiss) private var dismiss
@@ -318,12 +312,13 @@ private struct NewAccountSheet: View {
                     CommandSubmitRequest(action: "create", account: trimmed, strategy: strategy, capitalCents: cents, orderId: nil)
                 )
                 if res.status == "done" {
-                    store.selectedAccountId = trimmed
+                    await store.selectPaperAccount(trimmed)
                     store.showBanner("模拟账户「\(trimmed)」已创建并进入运行状态", isError: false)
                     dismiss()
                 } else if res.status == "failed" {
                     errorMessage = res.result ?? "创建账户失败"
                 } else {
+                    store.showBanner("创建请求已排队（#\(res.id)），请在系统与健康中查看结果", isError: false)
                     dismiss()
                 }
             } catch let err as APIClientError {

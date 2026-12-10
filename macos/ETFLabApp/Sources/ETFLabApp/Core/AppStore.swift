@@ -22,20 +22,35 @@ final class AppStore {
     var selectedSection: NavigationSection = .dashboard
     var showInspector: Bool = true
     var showNewStudySheet: Bool = false
-    var showNewAccountSheet: Bool = false
+    var newAccountStrategy: String?
     var newStudyDraft = NewStudyDraft()
 
     var selectedSnapshotFilename: String?
     var selectedStudyId: Int?
-    var selectedAccountId: String?
+    var selectedAccountId: String? {
+        didSet {
+            if oldValue != selectedAccountId {
+                paperAccount = nil
+                selectedOrderId = nil
+            }
+        }
+    }
     var selectedOrderId: String?
-    var selectedMarketSymbol: String? = "SH.510300"
+    var selectedMarketSymbol: String? = "SH.510300" {
+        didSet {
+            if oldValue != selectedMarketSymbol {
+                marketDetailRequest = nil
+                marketDetailError = nil
+            }
+        }
+    }
     var compareJobIds: [Int] = []
     var showCompareSheet: Bool = false
 
     private(set) var dashboard: DashboardResponse?
     private(set) var watchlist: [WatchlistItem] = []
     private(set) var marketQuoteError: String?
+    private(set) var marketDetailError: String?
     private(set) var marketDetail: MarketDetailResponse?
     private(set) var isSyncingSnapshot = false
     private(set) var snapshots: [SnapshotInfo] = []
@@ -50,6 +65,7 @@ final class AppStore {
     var bannerMessage: String?
     var bannerIsError = false
 
+    private var marketDetailRequest: UUID?
     private var sseTask: Task<Void, Never>?
     private var previousStudyStates: [Int: String] = [:]
     private var previousIssueCount: Int = 0
@@ -89,6 +105,8 @@ final class AppStore {
         sseTask = nil
         client?.invalidate()
         client = nil
+        marketDetail = nil
+        marketDetailError = nil
     }
 
     private func startSSELoop() {
@@ -222,24 +240,32 @@ final class AppStore {
         guard let client else { return }
         do {
             let res = try await client.fetchWatchlist()
+            guard !Task.isCancelled, self.client === client else { return }
             watchlist = res.items
             marketQuoteError = res.quoteError
             if selectedMarketSymbol == nil || !res.items.contains(where: { $0.symbol == selectedMarketSymbol }) {
                 selectedMarketSymbol = res.items.first?.symbol
             }
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
     func refreshMarketDetail(_ symbol: String) async {
-        guard let client else { return }
-        selectedMarketSymbol = symbol
+        guard let client, selectedMarketSymbol == symbol else { return }
+        let request = UUID()
+        marketDetailRequest = request
         do {
-            marketDetail = try await client.fetchMarketDetail(symbol: symbol)
-            await refreshWatchlist()
+            let detail = try await client.fetchMarketDetail(symbol: symbol)
+            guard !Task.isCancelled, self.client === client,
+                  selectedMarketSymbol == symbol, marketDetailRequest == request else { return }
+            marketDetail = detail
+            marketDetailError = nil
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            guard !Task.isCancelled, !APIClientError.isCancellation(error),
+                  self.client === client, selectedMarketSymbol == symbol,
+                  marketDetailRequest == request else { return }
+            marketDetailError = error.localizedDescription
         }
     }
 
@@ -257,7 +283,7 @@ final class AppStore {
             await refreshDashboard()
             showBanner("已同步公开历史快照：\(snap.filename)（\(snap.firstDay ?? "") 至 \(snap.lastDay ?? "")）", isError: false)
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -266,7 +292,7 @@ final class AppStore {
         do {
             dashboard = try await client.fetchDashboard()
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -281,7 +307,7 @@ final class AppStore {
                 selectedSnapshotFilename = snapshots.first?.filename
             }
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -293,7 +319,7 @@ final class AppStore {
                 selectedStudyId = studies.first?.id
             }
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -302,7 +328,7 @@ final class AppStore {
         do {
             strategiesData = try await client.fetchStrategies()
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -310,28 +336,33 @@ final class AppStore {
         guard let client else { return }
         do {
             let list = try await client.fetchAccounts()
+            guard !Task.isCancelled, self.client === client else { return }
             accounts = list
             if selectedAccountId == nil || !list.contains(where: { $0.id == selectedAccountId }) {
                 selectedAccountId = list.first?.id
             }
-            if let accId = selectedAccountId {
-                paperAccount = try await client.fetchPaperAccount(accountId: accId)
-            } else {
-                paperAccount = nil
+            if let accountId = selectedAccountId {
+                await refreshPaperAccount(accountId, using: client)
             }
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
     func selectPaperAccount(_ accountId: String) async {
         selectedAccountId = accountId
-        selectedOrderId = nil
         guard let client else { return }
+        await refreshPaperAccount(accountId, using: client)
+    }
+
+    private func refreshPaperAccount(_ accountId: String, using client: APIClient) async {
         do {
-            paperAccount = try await client.fetchPaperAccount(accountId: accountId)
+            let detail = try await client.fetchPaperAccount(accountId: accountId)
+            guard !Task.isCancelled, self.client === client, selectedAccountId == accountId else { return }
+            paperAccount = detail
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            guard self.client === client, selectedAccountId == accountId else { return }
+            showRequestError(error)
         }
     }
 
@@ -340,7 +371,7 @@ final class AppStore {
         do {
             systemStatus = try await client.fetchSystemStatus()
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -349,7 +380,7 @@ final class AppStore {
         do {
             logsData = try await client.fetchLogs(source: source, tail: tail)
         } catch {
-            showBanner(error.localizedDescription, isError: true)
+            showRequestError(error)
         }
     }
 
@@ -441,6 +472,15 @@ final class AppStore {
             status: "queued",
             result: nil
         )
+    }
+
+    func openNewAccount(strategy: String = "momentum") {
+        newAccountStrategy = strategy
+    }
+
+    func showRequestError(_ error: Error) {
+        guard !Task.isCancelled, !APIClientError.isCancellation(error) else { return }
+        showBanner(error.localizedDescription, isError: true)
     }
 
     func showBanner(_ message: String, isError: Bool) {

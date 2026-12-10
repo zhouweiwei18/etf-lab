@@ -145,7 +145,7 @@ struct DashboardView: View {
                 }
                 onboardingStep(num: "3", title: "创建模拟账户", detail: "跟踪策略每日信号与成交账本", button: "前往策略中心") {
                     store.selectedSection = .strategies
-                    store.showNewAccountSheet = true
+                    store.openNewAccount()
                 }
             }
         }
@@ -193,7 +193,7 @@ struct DashboardView: View {
                     Spacer()
                     Button("创建模拟账户") {
                         store.selectedSection = .strategies
-                        store.showNewAccountSheet = true
+                        store.openNewAccount()
                     }
                     .controlSize(.small)
                 }

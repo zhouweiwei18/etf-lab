@@ -1,6 +1,10 @@
 import Foundation
 
 enum APIClientError: LocalizedError {
+    static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
     case notConnected
     case invalidURL
     case unauthorized

@@ -301,13 +301,8 @@ struct SystemView: View {
                 Text("调度与操作审计")
                     .font(.headline)
                 Spacer()
-                Picker("审计类型", selection: $auditTab) {
-                    ForEach(AuditTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 260)
+                GlassSegmentedControl(title: "审计类型", selection: $auditTab, options: AuditTab.allCases, label: { $0.rawValue })
+                    .frame(width: 270)
             }
 
             if auditTab == .commands {

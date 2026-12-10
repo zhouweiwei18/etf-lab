@@ -222,17 +222,8 @@ struct StudyReportView: View {
 
     private func detailTabsSection(detail: StudyDetailResponse, summary: StudyReportSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("明细视图", selection: $activeTab) {
-                ForEach(DetailTab.allCases) { tab in
-                    if tab == .coverage && summary.minuteCoverage == nil {
-                        EmptyView()
-                    } else {
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 460)
+            GlassSegmentedControl(title: "明细视图", selection: $activeTab, options: DetailTab.allCases.filter { $0 != .coverage || summary.minuteCoverage != nil }, label: { $0.rawValue })
+                .frame(maxWidth: 480)
 
             switch activeTab {
             case .trades:
