@@ -4,6 +4,7 @@ struct StatusBadge: View {
     let text: String
     let tone: Tone
     var symbol: String? = nil
+    var prominentGlass: Bool = false
 
     enum Tone {
         case green, orange, red, blue, gray
@@ -19,18 +20,20 @@ struct StatusBadge: View {
         }
 
         var background: Color {
-            foreground.opacity(0.14)
+            foreground.opacity(0.13)
         }
     }
 
-    init(_ text: String, tone: Tone, symbol: String? = nil) {
+    init(_ text: String, tone: Tone, symbol: String? = nil, prominentGlass: Bool = false) {
         self.text = text
         self.tone = tone
         self.symbol = symbol
+        self.prominentGlass = prominentGlass
     }
 
-    init(state: String) {
+    init(state: String, prominentGlass: Bool = false) {
         self.text = Formatters.stateLabel(state)
+        self.prominentGlass = prominentGlass
         switch state {
         case "active", "done", "filled", "pass":
             self.tone = .green
@@ -54,17 +57,30 @@ struct StatusBadge: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        let content = HStack(spacing: 4) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.caption2)
             }
             Text(text)
                 .font(.caption.weight(.medium))
+                .lineLimit(1)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .foregroundStyle(tone.foreground)
-        .background(tone.background, in: Capsule())
+
+        if prominentGlass {
+            content
+                .liquidGlass(in: Capsule(), tint: tone.foreground.opacity(0.14))
+        } else {
+            content
+                .background(tone.background, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .strokeBorder(tone.foreground.opacity(0.20), lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                }
+        }
     }
 }

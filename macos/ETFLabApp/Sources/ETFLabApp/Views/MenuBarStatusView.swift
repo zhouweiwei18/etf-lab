@@ -18,7 +18,8 @@ struct MenuBarStatusView: View {
                 Spacer()
                 StatusBadge(
                     store.supervisor.state.isRunning ? "运行中" : "已停止",
-                    tone: store.supervisor.state.isRunning ? .green : .gray
+                    tone: store.supervisor.state.isRunning ? .green : .gray,
+                    prominentGlass: true
                 )
             }
 
@@ -53,28 +54,36 @@ struct MenuBarStatusView: View {
 
             Divider()
 
-            HStack {
-                Button("显示主窗口") {
-                    openMainWindow()
-                }
-                .buttonStyle(.borderedProminent)
-                Spacer()
-                if store.supervisor.state.isRunning {
-                    Button("停止引擎") {
-                        Task { await store.supervisor.stop() }
+            GlassContainer(spacing: 8) {
+                HStack {
+                    Button("显示主窗口") {
+                        openMainWindow()
                     }
-                } else {
-                    Button("启动引擎") {
-                        store.supervisor.start()
+                    .liquidGlassButton(.prominent)
+                    Spacer()
+                    if store.supervisor.state.isRunning {
+                        Button("停止引擎") {
+                            Task { await store.supervisor.stop() }
+                        }
+                        .liquidGlassButton(.regular)
+                    } else {
+                        Button("启动引擎") {
+                            store.supervisor.start()
+                        }
+                        .liquidGlassButton(.regular)
                     }
                 }
             }
             .controlSize(.small)
 
-            HStack {
-                Button("打开数据目录") { store.openDataFolder() }
-                Spacer()
-                Button("退出应用") { NSApp.terminate(nil) }
+            GlassContainer(spacing: 8) {
+                HStack {
+                    Button("打开数据目录") { store.openDataFolder() }
+                        .liquidGlassButton(.regular)
+                    Spacer()
+                    Button("退出应用") { NSApp.terminate(nil) }
+                        .liquidGlassButton(.regular)
+                }
             }
             .controlSize(.small)
         }

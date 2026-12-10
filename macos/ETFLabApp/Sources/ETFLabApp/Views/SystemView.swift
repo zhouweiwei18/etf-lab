@@ -8,6 +8,7 @@ struct SystemView: View {
     @State private var logSearch = ""
     @State private var auditTab: AuditTab = .commands
     @State private var isBackingUp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum AuditTab: String, CaseIterable, Identifiable {
         case commands = "操作审计记录"
@@ -34,6 +35,7 @@ struct SystemView: View {
             }
             .padding(20)
         }
+        .liquidScrollEdgeEffect()
         .task {
             await store.refreshSystem()
             await store.refreshLogs(source: selectedLogSource)
@@ -48,7 +50,8 @@ struct SystemView: View {
                 Spacer()
                 StatusBadge(
                     store.supervisor.state.isRunning ? "服务正常" : "服务已停",
-                    tone: store.supervisor.state.isRunning ? .green : .gray
+                    tone: store.supervisor.state.isRunning ? .green : .gray,
+                    prominentGlass: true
                 )
             }
             HStack(spacing: 12) {
@@ -63,22 +66,28 @@ struct SystemView: View {
                     }
                 }
                 Spacer()
-                if store.supervisor.state.isRunning {
-                    Button("停止引擎") {
-                        Task { await store.supervisor.stop() }
+                GlassContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        if store.supervisor.state.isRunning {
+                            Button("停止引擎") {
+                                Task { await store.supervisor.stop() }
+                            }
+                            .liquidGlassButton(.regular)
+                        } else {
+                            Button("启动引擎") {
+                                store.supervisor.start()
+                            }
+                            .liquidGlassButton(.prominent)
+                        }
+                        Button("打开数据目录") { store.openDataFolder() }
+                            .liquidGlassButton(.regular)
+                        Button("打开日志目录") { store.openLogsFolder() }
+                            .liquidGlassButton(.regular)
                     }
-                } else {
-                    Button("启动引擎") {
-                        store.supervisor.start()
-                    }
-                    .buttonStyle(.borderedProminent)
                 }
-                Button("打开数据目录") { store.openDataFolder() }
-                Button("打开日志目录") { store.openLogsFolder() }
             }
             .controlSize(.small)
-            .padding(14)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+            .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
         }
     }
 
@@ -114,9 +123,8 @@ struct SystemView: View {
                         }
                     }
                 }
-                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
             }
         }
     }
@@ -138,9 +146,8 @@ struct SystemView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
             } else {
                 ForEach(issues) { issue in
                     VStack(alignment: .leading, spacing: 6) {
@@ -177,7 +184,7 @@ struct SystemView: View {
                 Button(isBackingUp ? "正在备份并校验…" : "立即手动备份") {
                     triggerBackup()
                 }
-                .buttonStyle(.borderedProminent)
+                .liquidGlassButton(.prominent)
                 .controlSize(.small)
                 .disabled(isBackingUp || !store.supervisor.state.isRunning)
             }
@@ -187,9 +194,8 @@ struct SystemView: View {
                 Text("尚无备份文件。调度每日 18:00 后会自动执行一次完整性备份，也可点击右上角随时手动备份。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                    .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
             } else {
                 Table(backups) {
                     TableColumn("备份文件名") { b in Text(b.filename).fontWeight(.medium) }.width(min: 180, ideal: 240)
@@ -199,8 +205,9 @@ struct SystemView: View {
                         Button("在 Finder 中显示") {
                             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: b.path)])
                         }
+                        .liquidGlassButton(.regular)
                         .controlSize(.small)
-                    }.width(120)
+                    }.width(126)
                 }
                 .frame(height: 150)
             }
@@ -245,29 +252,33 @@ struct SystemView: View {
                 Text("内置实时日志查看器")
                     .font(.headline)
                 Spacer()
-                if let sources = store.logsData?.availableSources, !sources.isEmpty {
-                    Picker("日志源", selection: $selectedLogSource) {
-                        ForEach(sources, id: \.self) { src in
-                            Text("\(src).log").tag(src)
+                GlassContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        if let sources = store.logsData?.availableSources, !sources.isEmpty {
+                            GlassSelect(
+                                title: "日志源",
+                                selection: $selectedLogSource,
+                                options: sources,
+                                label: { "\($0).log" },
+                                symbol: "doc.text"
+                            )
+                            .onChange(of: selectedLogSource) { _, src in
+                                Task { await store.refreshLogs(source: src) }
+                            }
                         }
+                        GlassSearchField(prompt: "关键词过滤", text: $logSearch, width: 175)
+                        Button("刷新日志") {
+                            Task { await store.refreshLogs(source: selectedLogSource) }
+                        }
+                        .liquidGlassButton(.regular)
+                        Button("复制全部") {
+                            let content = filteredLogLines.joined(separator: "\n")
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(content, forType: .string)
+                            store.showBanner("已复制 \(filteredLogLines.count) 行日志到剪贴板", isError: false)
+                        }
+                        .liquidGlassButton(.regular)
                     }
-                    .labelsHidden()
-                    .frame(width: 130)
-                    .onChange(of: selectedLogSource) { _, src in
-                        Task { await store.refreshLogs(source: src) }
-                    }
-                }
-                TextField("关键词过滤", text: $logSearch)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 180)
-                Button("刷新日志") {
-                    Task { await store.refreshLogs(source: selectedLogSource) }
-                }
-                Button("复制全部") {
-                    let content = filteredLogLines.joined(separator: "\n")
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(content, forType: .string)
-                    store.showBanner("已复制 \(filteredLogLines.count) 行日志到剪贴板", isError: false)
                 }
             }
             .controlSize(.small)
@@ -305,35 +316,39 @@ struct SystemView: View {
                     .frame(width: 270)
             }
 
-            if auditTab == .commands {
-                let cmds = store.systemStatus?.commands ?? []
-                if cmds.isEmpty {
-                    Text("暂无账户操作记录。").font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Table(cmds) {
-                        TableColumn("编号") { c in Text("\(c.id)").monospacedDigit() }.width(44)
-                        TableColumn("账户") { c in Text(c.account) }.width(110)
-                        TableColumn("操作") { c in Text(c.action) }.width(75)
-                        TableColumn("发起时间") { c in Text(c.recorded).monospacedDigit() }.width(155)
-                        TableColumn("处理结果") { c in Text(c.result ?? "排队中") }.width(min: 140, ideal: 220)
+            Group {
+                if auditTab == .commands {
+                    let cmds = store.systemStatus?.commands ?? []
+                    if cmds.isEmpty {
+                        Text("暂无账户操作记录。").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Table(cmds) {
+                            TableColumn("编号") { c in Text("\(c.id)").monospacedDigit() }.width(44)
+                            TableColumn("账户") { c in Text(c.account) }.width(110)
+                            TableColumn("操作") { c in Text(c.action) }.width(75)
+                            TableColumn("发起时间") { c in Text(c.recorded).monospacedDigit() }.width(155)
+                            TableColumn("处理结果") { c in Text(c.result ?? "排队中") }.width(min: 140, ideal: 220)
+                        }
+                        .frame(height: 200)
                     }
-                    .frame(height: 200)
-                }
-            } else {
-                let ops = store.systemStatus?.operations ?? []
-                if ops.isEmpty {
-                    Text("暂无调度运行记录。").font(.callout).foregroundStyle(.secondary)
                 } else {
-                    Table(ops) {
-                        TableColumn("类型") { o in Text(o.kind) }.width(75)
-                        TableColumn("实例") { o in Text(o.instance) }.width(105)
-                        TableColumn("日期") { o in Text(o.day).monospacedDigit() }.width(95)
-                        TableColumn("时段") { o in Text(o.slot).monospacedDigit() }.width(130)
-                        TableColumn("结果") { o in Text(o.result) }.width(min: 160, ideal: 240)
+                    let ops = store.systemStatus?.operations ?? []
+                    if ops.isEmpty {
+                        Text("暂无调度运行记录。").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Table(ops) {
+                            TableColumn("类型") { o in Text(o.kind) }.width(75)
+                            TableColumn("实例") { o in Text(o.instance) }.width(105)
+                            TableColumn("日期") { o in Text(o.day).monospacedDigit() }.width(95)
+                            TableColumn("时段") { o in Text(o.slot).monospacedDigit() }.width(130)
+                            TableColumn("结果") { o in Text(o.result) }.width(min: 160, ideal: 240)
+                        }
+                        .frame(height: 200)
                     }
-                    .frame(height: 200)
                 }
             }
+            .transition(reduceMotion ? .identity : .opacity)
+            .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: auditTab)
         }
     }
 

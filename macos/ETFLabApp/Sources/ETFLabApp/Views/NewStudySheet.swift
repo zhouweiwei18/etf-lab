@@ -51,6 +51,7 @@ struct NewStudySheet: View {
                 Button("导入快照…") {
                     store.openSnapshotImporterPanel()
                 }
+                .liquidGlassButton(.regular)
             }
             .padding(18)
 
@@ -66,6 +67,7 @@ struct NewStudySheet: View {
                             Button("选择 JSON 文件…") {
                                 store.openSnapshotImporterPanel()
                             }
+                            .liquidGlassButton(.regular)
                         }
                     } else {
                         Picker("数据快照", selection: $snapshot) {
@@ -94,11 +96,15 @@ struct NewStudySheet: View {
                 }
 
                 Section("模式与策略") {
-                    Picker("回测模式", selection: $mode) {
-                        Text("日线近似（开盘执行）").tag("daily")
-                        Text("分钟回放（5 分钟逐 Bar）").tag("replay")
+                    LabeledContent("回测模式") {
+                        GlassSegmentedControl(
+                            title: "回测模式",
+                            selection: $mode,
+                            options: ["daily", "replay"],
+                            label: { $0 == "daily" ? "日线近似（开盘执行）" : "分钟回放（5 分钟逐 Bar）" }
+                        )
+                        .frame(width: 340)
                     }
-                    .pickerStyle(.segmented)
                     fieldErrorLabel("mode")
 
                     Picker("策略模型", selection: $strategy) {
@@ -153,16 +159,19 @@ struct NewStudySheet: View {
 
             Divider()
 
-            HStack {
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(isSubmitting ? "正在提交…" : "提交回测") {
-                    submit()
+            GlassContainer(spacing: 8) {
+                HStack {
+                    Button("取消") { dismiss() }
+                        .liquidGlassButton(.regular)
+                        .keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(isSubmitting ? "正在提交…" : "提交回测") {
+                        submit()
+                    }
+                    .liquidGlassButton(.prominent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isSubmitting || validSnapshots.isEmpty)
                 }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isSubmitting || validSnapshots.isEmpty)
             }
             .padding(16)
         }

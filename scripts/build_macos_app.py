@@ -89,9 +89,13 @@ def _build_app(image_root, work, version):
 
     swift_build = work / "swift-build"
     package_dir = PROJECT / "macos/ETFLabApp"
-    _run("/usr/bin/swift", "build", "-c", "release", "--package-path", package_dir,
-         "--arch", "arm64", "--scratch-path", swift_build,
-         env={**os.environ, "CLANG_MODULE_CACHE_PATH": str(work / "swift-cache")})
+    swift_cmd = ["/usr/bin/swift", "build", "-c", "release", "--package-path", package_dir,
+                 "--arch", "arm64", "--scratch-path", swift_build]
+    if os.environ.get("ETFLAB_SWIFT_SDK"):
+        swift_cmd.extend(["--sdk", os.environ["ETFLAB_SWIFT_SDK"]])
+    if os.environ.get("ETFLAB_SWIFT_BUILD_SYSTEM"):
+        swift_cmd.extend(["--build-system", os.environ["ETFLAB_SWIFT_BUILD_SYSTEM"]])
+    _run(*swift_cmd, env={**os.environ, "CLANG_MODULE_CACHE_PATH": str(work / "swift-cache")})
     built_bin = swift_build / "arm64-apple-macosx/release/ETFLabApp"
     if not built_bin.is_file():
         built_bin = swift_build / "release/ETFLabApp"

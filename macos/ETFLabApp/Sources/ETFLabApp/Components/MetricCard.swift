@@ -14,6 +14,8 @@ struct MetricCard: View {
                     Image(systemName: symbol)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 }
                 Text(title)
                     .font(.caption)
@@ -34,11 +36,6 @@ struct MetricCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-        )
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 }

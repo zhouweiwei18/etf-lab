@@ -7,6 +7,8 @@ struct PaperTradingView: View {
     @State private var orderFilter: String = "all"
     @State private var cancelCandidate: PaperOrderRow?
     @State private var isCancelling = false
+    @Namespace private var tabNS
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum PaperTab: String, CaseIterable, Identifiable {
         case orders = "委托管理"
@@ -62,6 +64,7 @@ struct PaperTradingView: View {
                             }
                             .padding(18)
                         }
+                        .liquidScrollEdgeEffect()
                     } else {
                         ProgressView("正在加载账户账本…")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -94,44 +97,51 @@ struct PaperTradingView: View {
     }
 
     private var accountHeaderBar: some View {
-        HStack(spacing: 12) {
-            Text("当前账户")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Picker("选择账户", selection: Binding(
-                get: { store.selectedAccountId ?? store.accounts.first?.id ?? "" },
-                set: { newId in
-                    Task { await store.selectPaperAccount(newId) }
-                }
-            )) {
-                ForEach(store.accounts) { acc in
-                    Text("\(acc.id)（\(Formatters.strategyName(acc.strategy))）").tag(acc.id)
-                }
-            }
-            .labelsHidden()
-            .frame(maxWidth: 280)
+        GlassContainer(spacing: 10) {
+            HStack(spacing: 12) {
+                Text("当前账户")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                GlassSelect(
+                    title: "选择账户",
+                    selection: Binding(
+                        get: { store.selectedAccountId ?? store.accounts.first?.id ?? "" },
+                        set: { newId in
+                            Task { await store.selectPaperAccount(newId) }
+                        }
+                    ),
+                    options: store.accounts.map(\.id),
+                    label: { id in
+                        if let acc = store.accounts.first(where: { $0.id == id }) {
+                            return "\(acc.id)（\(Formatters.strategyName(acc.strategy))）"
+                        }
+                        return id
+                    },
+                    symbol: "briefcase"
+                )
 
-            if let acc = store.paperAccount?.account {
-                StatusBadge(state: acc.state)
-                if let bmRet = acc.benchmarkReturn {
-                    Text("同期基准：\(Formatters.percent(bmRet))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                if acc.reconcileIssueCount > 0 {
-                    Button("存在对账异常 · 查看") {
-                        store.selectedSection = .system
+                if let acc = store.paperAccount?.account {
+                    StatusBadge(state: acc.state, prominentGlass: true)
+                    if let bmRet = acc.benchmarkReturn {
+                        Text("同期基准：\(Formatters.percent(bmRet))")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
                     }
-                    .controlSize(.small)
-                    .tint(.red)
+                    if acc.reconcileIssueCount > 0 {
+                        Button("存在对账异常 · 查看") {
+                            store.selectedSection = .system
+                        }
+                        .liquidGlassButton(.destructive)
+                        .controlSize(.small)
+                    }
                 }
+                Spacer()
             }
-            Spacer()
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.bar)
     }
 
     private func summaryCards(_ acc: AccountOverview) -> some View {
@@ -171,39 +181,56 @@ struct PaperTradingView: View {
     }
 
     private var tabBar: some View {
-        HStack {
-            GlassSegmentedControl(title: "分区", selection: $activeTab, options: PaperTab.allCases, label: { $0.rawValue })
-                .frame(maxWidth: 420)
+        GlassContainer(spacing: 10) {
+            HStack {
+                GlassSegmentedControl(title: "分区", selection: $activeTab, options: PaperTab.allCases, label: { $0.rawValue })
+                    .frame(maxWidth: 420)
+                    .liquidGlassID("paper-tabs", in: tabNS)
 
-            Spacer()
+                Spacer()
 
-            if activeTab == .orders {
-                Picker("委托状态", selection: $orderFilter) {
-                    Text("全部").tag("all")
-                    Text("进行中").tag("open")
-                    Text("已成交").tag("filled")
-                    Text("已撤单").tag("cancelled")
-                    Text("已拒绝").tag("rejected")
-                    Text("已到期").tag("expired")
+                if activeTab == .orders {
+                    GlassSelect(
+                        title: "委托状态",
+                        selection: $orderFilter,
+                        options: ["all", "open", "filled", "cancelled", "rejected", "expired"],
+                        label: { key in
+                            switch key {
+                            case "open": "进行中"
+                            case "filled": "已成交"
+                            case "cancelled": "已撤单"
+                            case "rejected": "已拒绝"
+                            case "expired": "已到期"
+                            default: "全部状态"
+                            }
+                        },
+                        symbol: "line.3.horizontal.decrease.circle",
+                        minWidth: 105
+                    )
+                    .liquidGlassID("order-filter", in: tabNS)
+                    .liquidGlassTransition(.matchedGeometry)
                 }
-                .labelsHidden()
-                .frame(width: 110)
             }
+            .animation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion), value: activeTab)
         }
     }
 
     @ViewBuilder
     private func tabContent(_ paper: PaperAccountResponse) -> some View {
-        switch activeTab {
-        case .orders:
-            ordersView(paper.orders)
-        case .positions:
-            positionsView(paper.positions)
-        case .fills:
-            fillsView(paper.fills)
-        case .signals:
-            signalsAndCashflowsView(paper)
+        Group {
+            switch activeTab {
+            case .orders:
+                ordersView(paper.orders)
+            case .positions:
+                positionsView(paper.positions)
+            case .fills:
+                fillsView(paper.fills)
+            case .signals:
+                signalsAndCashflowsView(paper)
+            }
         }
+        .transition(reduceMotion ? .identity : .opacity)
+        .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: activeTab)
     }
 
     @ViewBuilder
@@ -218,27 +245,27 @@ struct PaperTradingView: View {
                 TableColumn("日期") { order in
                     Text(order.day).monospacedDigit()
                 }
-                .width(92)
+                .width(min: 80, ideal: 88)
                 TableColumn("证券") { order in
                     Text(order.security)
                 }
-                .width(88)
+                .width(min: 76, ideal: 84)
                 TableColumn("方向") { order in
                     StatusBadge(Formatters.stateLabel(order.side), tone: order.side == "buy" ? .blue : .orange)
                 }
-                .width(56)
+                .width(54)
                 TableColumn("限价") { order in
                     Text(order.limitPrice).monospacedDigit()
                 }
-                .width(72)
+                .width(64)
                 TableColumn("委托 / 剩余") { order in
                     Text("\(order.qty) / \(order.remaining)").monospacedDigit()
                 }
-                .width(105)
+                .width(96)
                 TableColumn("冻结资金") { order in
                     Text(Formatters.yuan(cents: order.frozenCents)).monospacedDigit()
                 }
-                .width(95)
+                .width(88)
                 TableColumn("状态") { order in
                     if order.pendingCancel {
                         StatusBadge("撤单提交中", tone: .orange, symbol: "clock")
@@ -246,13 +273,14 @@ struct PaperTradingView: View {
                         StatusBadge(state: order.state)
                     }
                 }
-                .width(95)
+                .width(90)
                 TableColumn("操作") { order in
                     if (order.state == "pending" || order.state == "partial") && !order.pendingCancel {
                         Button("撤销余单") {
                             store.selectedOrderId = order.id
                             cancelCandidate = order
                         }
+                        .liquidGlassButton(.regular, tint: .red)
                         .controlSize(.small)
                     } else {
                         Text("—").foregroundStyle(.secondary)
@@ -409,9 +437,9 @@ struct PaperTradingView: View {
                             .font(.headline)
                         Spacer()
                         if order.pendingCancel {
-                            StatusBadge("撤单提交中", tone: .orange)
+                            StatusBadge("撤单提交中", tone: .orange, prominentGlass: true)
                         } else {
-                            StatusBadge(state: order.state)
+                            StatusBadge(state: order.state, prominentGlass: true)
                         }
                     }
 
@@ -419,8 +447,7 @@ struct PaperTradingView: View {
                         Button("撤销剩余未成交委托") {
                             cancelCandidate = order
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
+                        .liquidGlassButton(.destructive)
                         .disabled(isCancelling)
                     }
 
@@ -472,14 +499,14 @@ struct PaperTradingView: View {
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
-                            .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                            .surfaceCard(cornerRadius: GlassTokens.innerRadius, padding: 10)
                         }
                     }
                 }
                 .padding(16)
             }
+            .liquidScrollEdgeEffect()
         } else {
             EmptyStateView(
                 title: "未选中委托",

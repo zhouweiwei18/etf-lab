@@ -35,7 +35,7 @@ struct DashboardView: View {
             }
             .padding(20)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .liquidScrollEdgeEffect()
     }
 
     private var engineNotReadyCard: some View {
@@ -45,16 +45,19 @@ struct DashboardView: View {
             Text("原生桌面应用正在托管本地调度与 SQLite 账本引擎。若引擎处于停止或异常状态，可查看日志或重新启动。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            HStack {
-                Button("启动引擎") { store.supervisor.start() }
-                    .buttonStyle(.borderedProminent)
-                Button("打开日志目录") { store.openLogsFolder() }
-                Button("打开数据目录") { store.openDataFolder() }
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("启动引擎") { store.supervisor.start() }
+                        .liquidGlassButton(.prominent)
+                    Button("打开日志目录") { store.openLogsFolder() }
+                        .liquidGlassButton(.regular)
+                    Button("打开数据目录") { store.openDataFolder() }
+                        .liquidGlassButton(.regular)
+                }
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 16)
     }
 
     private func kpiRow(_ dash: DashboardResponse) -> some View {
@@ -115,10 +118,16 @@ struct DashboardView: View {
                             store.selectedSection = .research
                         }
                     }
+                    .liquidGlassButton(.regular, tint: .red)
                     .controlSize(.small)
                 }
                 .padding(12)
-                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous)
+                        .strokeBorder(Color.red.opacity(0.22), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
             }
         }
     }
@@ -149,9 +158,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .padding(16)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 16)
     }
 
     private func onboardingStep(num: String, title: String, detail: String, button: String, action: @escaping () -> Void) -> some View {
@@ -169,11 +176,17 @@ struct DashboardView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             Button(button, action: action)
+                .liquidGlassButton(.regular)
                 .controlSize(.small)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 
     private func accountsSection(_ accounts: [AccountOverview]) -> some View {
@@ -183,7 +196,8 @@ struct DashboardView: View {
                     .font(.headline)
                 Spacer()
                 Button("管理账户") { store.selectedSection = .strategies }
-                    .buttonStyle(.link)
+                    .liquidGlassButton(.regular)
+                    .controlSize(.small)
             }
             if accounts.isEmpty {
                 HStack {
@@ -195,10 +209,10 @@ struct DashboardView: View {
                         store.selectedSection = .strategies
                         store.openNewAccount()
                     }
+                    .liquidGlassButton(.prominent)
                     .controlSize(.small)
                 }
-                .padding(14)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 12)], spacing: 12) {
                     ForEach(accounts) { account in
@@ -210,7 +224,7 @@ struct DashboardView: View {
                         } label: {
                             accountCard(account)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(InteractiveCardButtonStyle())
                     }
                 }
             }
@@ -272,9 +286,7 @@ struct DashboardView: View {
             .monospacedDigit()
             .foregroundStyle(.secondary)
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private func recentStudiesSection(_ studies: [StudySummaryRow]) -> some View {
@@ -284,7 +296,8 @@ struct DashboardView: View {
                     .font(.headline)
                 Spacer()
                 Button("进入回测实验室") { store.selectedSection = .research }
-                    .buttonStyle(.link)
+                    .liquidGlassButton(.regular)
+                    .controlSize(.small)
             }
             if studies.isEmpty {
                 HStack {
@@ -296,10 +309,10 @@ struct DashboardView: View {
                         store.selectedSection = .research
                         store.openNewStudy()
                     }
+                    .liquidGlassButton(.prominent)
                     .controlSize(.small)
                 }
-                .padding(14)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
             } else {
                 VStack(spacing: 0) {
                     ForEach(studies) { job in
@@ -339,6 +352,7 @@ struct DashboardView: View {
                                 store.selectedStudyId = job.id
                                 store.selectedSection = .research
                             }
+                            .liquidGlassButton(.regular)
                             .controlSize(.small)
                         }
                         .padding(.horizontal, 14)
@@ -348,8 +362,7 @@ struct DashboardView: View {
                         }
                     }
                 }
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius)
             }
         }
     }

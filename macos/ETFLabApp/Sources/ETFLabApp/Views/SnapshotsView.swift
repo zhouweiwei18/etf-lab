@@ -137,7 +137,7 @@ struct SnapshotsView: View {
                         Text(snap.filename)
                             .font(.headline)
                         Spacer()
-                        StatusBadge(snap.valid ? "有效" : "无效", tone: snap.valid ? .green : .red)
+                        StatusBadge(snap.valid ? "有效" : "无效", tone: snap.valid ? .green : .red, prominentGlass: true)
                     }
 
                     if let err = snap.error {
@@ -146,21 +146,25 @@ struct SnapshotsView: View {
                             .foregroundStyle(Color(nsColor: .systemRed))
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous))
                     }
 
                     if snap.valid {
-                        HStack(spacing: 8) {
-                            Button("发起回测…") {
-                                store.selectedSection = .research
-                                store.openNewStudy(prefillSnapshot: snap.filename)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Button("在 Finder 中显示") {
-                                let url = store.supervisor.snapshotsDirectory.appendingPathComponent(snap.filename)
-                                NSWorkspace.shared.activateFileViewerSelecting([url])
+                        GlassContainer(spacing: 8) {
+                            HStack(spacing: 8) {
+                                Button("发起回测…") {
+                                    store.selectedSection = .research
+                                    store.openNewStudy(prefillSnapshot: snap.filename)
+                                }
+                                .liquidGlassButton(.prominent)
+                                Button("在 Finder 中显示") {
+                                    let url = store.supervisor.snapshotsDirectory.appendingPathComponent(snap.filename)
+                                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                                }
+                                .liquidGlassButton(.regular)
                             }
                         }
+                        .controlSize(.small)
                     }
 
                     Divider()
@@ -210,6 +214,7 @@ struct SnapshotsView: View {
                 }
                 .padding(16)
             }
+            .liquidScrollEdgeEffect()
         } else {
             EmptyStateView(
                 title: "未选中快照",

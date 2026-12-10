@@ -25,6 +25,7 @@ struct StudyReportView: View {
     @State private var diagnosis: DeepSeekStudyDiagnosis?
     @State private var diagnosisError: String?
     @State private var showDiagnosisSheet = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum DetailTab: String, CaseIterable, Identifiable {
         case trades = "成交明细"
@@ -73,6 +74,7 @@ struct StudyReportView: View {
                     }
                     .padding(18)
                 }
+                .liquidScrollEdgeEffect()
             }
         }
         .task(id: jobId) {
@@ -112,45 +114,51 @@ struct StudyReportView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            HStack(spacing: 8) {
-                if detail.state == "done" {
-                    Button(isDiagnosing ? "DeepSeek 诊断中…" : "DeepSeek AI 诊断") {
-                        runDiagnosis()
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if detail.state == "done" {
+                        Button(isDiagnosing ? "DeepSeek 诊断中…" : "DeepSeek AI 诊断") {
+                            runDiagnosis()
+                        }
+                        .liquidGlassButton(.prominent)
+                        .disabled(isDiagnosing)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isDiagnosing)
-                }
-                if detail.state == "done" && !detail.trades.isEmpty {
-                    Button("导出成交 CSV") {
-                        exportTradesCSV(detail)
+                    if detail.state == "done" && !detail.trades.isEmpty {
+                        Button("导出成交 CSV") {
+                            exportTradesCSV(detail)
+                        }
+                        .liquidGlassButton(.regular)
                     }
-                }
-                Button("复用重跑…") {
-                    let row = StudySummaryRow(
-                        id: detail.id, snapshot: detail.snapshot, mode: detail.mode,
-                        strategy: detail.strategy, first: detail.first, last: detail.last,
-                        capitalCents: detail.capitalCents, slippageBps: detail.slippageBps,
-                        state: detail.state, error: detail.error,
-                        strategyReturn: detail.strategyReturn, benchmarkReturn: detail.benchmarkReturn,
-                        excessReturn: detail.excessReturn, maxDrawdown: detail.maxDrawdown,
-                        sharpe: detail.sharpe, missingDaysCount: detail.missingDaysCount
-                    )
-                    store.openNewStudy(copyFrom: row)
-                }
-                if !isStandaloneWindow {
+                    Button("复用重跑…") {
+                        let row = StudySummaryRow(
+                            id: detail.id, snapshot: detail.snapshot, mode: detail.mode,
+                            strategy: detail.strategy, first: detail.first, last: detail.last,
+                            capitalCents: detail.capitalCents, slippageBps: detail.slippageBps,
+                            state: detail.state, error: detail.error,
+                            strategyReturn: detail.strategyReturn, benchmarkReturn: detail.benchmarkReturn,
+                            excessReturn: detail.excessReturn, maxDrawdown: detail.maxDrawdown,
+                            sharpe: detail.sharpe, missingDaysCount: detail.missingDaysCount
+                        )
+                        store.openNewStudy(copyFrom: row)
+                    }
+                    .liquidGlassButton(.regular)
+                    if !isStandaloneWindow {
+                        Button {
+                            store.openReportWindowAction?(detail.id)
+                        } label: {
+                            Image(systemName: "macwindow.badge.plus")
+                        }
+                        .liquidGlassButton(.regular)
+                        .help("在独立窗口打开报告")
+                    }
                     Button {
-                        store.openReportWindowAction?(detail.id)
+                        NSWorkspace.shared.open(URL(fileURLWithPath: detail.studyDir, isDirectory: true))
                     } label: {
-                        Image(systemName: "macwindow.badge.plus")
+                        Image(systemName: "folder")
                     }
-                    .help("在独立窗口打开报告")
+                    .liquidGlassButton(.regular)
+                    .help("在 Finder 中打开实验目录")
                 }
-                Button {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: detail.studyDir, isDirectory: true))
-                } label: {
-                    Image(systemName: "folder")
-                }
-                .help("在 Finder 中打开实验目录")
             }
             .controlSize(.small)
         }
@@ -225,16 +233,20 @@ struct StudyReportView: View {
             GlassSegmentedControl(title: "明细视图", selection: $activeTab, options: DetailTab.allCases.filter { $0 != .coverage || summary.minuteCoverage != nil }, label: { $0.rawValue })
                 .frame(maxWidth: 480)
 
-            switch activeTab {
-            case .trades:
-                tradesTable(detail.trades)
-            case .signals:
-                signalsTable(detail.signals)
-            case .coverage:
-                coverageView(summary)
-            case .metadata:
-                metadataView(detail: detail, summary: summary)
+            Group {
+                switch activeTab {
+                case .trades:
+                    tradesTable(detail.trades)
+                case .signals:
+                    signalsTable(detail.signals)
+                case .coverage:
+                    coverageView(summary)
+                case .metadata:
+                    metadataView(detail: detail, summary: summary)
+                }
             }
+            .transition(reduceMotion ? .identity : .opacity)
+            .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: activeTab)
         }
     }
 
@@ -383,9 +395,8 @@ struct StudyReportView: View {
                 metaLine("策略缺失正式估值日", summary.strategy.missing.joined(separator: "、"))
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private func metaLine(_ label: String, _ value: String) -> some View {
@@ -432,9 +443,8 @@ struct StudyReportView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 18)
     }
 
     private func exportTradesCSV(_ detail: StudyDetailResponse) {
@@ -489,6 +499,7 @@ struct StudyReportView: View {
                     .font(.headline)
                 Spacer()
                 Button("关闭") { showDiagnosisSheet = false }
+                    .liquidGlassButton(.regular)
                     .keyboardShortcut(.cancelAction)
             }
             .padding(16)
@@ -532,6 +543,7 @@ struct StudyReportView: View {
                     }
                     .padding(18)
                 }
+                .liquidScrollEdgeEffect()
             }
         }
         .frame(width: 620, height: 500)

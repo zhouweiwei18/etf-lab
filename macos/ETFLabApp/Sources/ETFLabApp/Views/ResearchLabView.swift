@@ -8,6 +8,8 @@ struct ResearchLabView: View {
     @State private var filterState = "all"
     @State private var filterMode = "all"
     @State private var selection = Set<Int>()
+    @Namespace private var filterNS
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var filteredStudies: [StudySummaryRow] {
         store.studies.filter { item in
@@ -57,35 +59,43 @@ struct ResearchLabView: View {
 
     private var leftListPane: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                GlassSelect(title: "状态", selection: $filterState,
-                            options: ["all", "done", "running", "queued", "failed"]) { state in
-                    switch state {
-                    case "done": "已完成"
-                    case "running": "执行中"
-                    case "queued": "排队中"
-                    case "failed": "失败"
-                    default: "全部状态"
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    GlassSelect(title: "状态", selection: $filterState,
+                                options: ["all", "done", "running", "queued", "failed"],
+                                label: { state in
+                        switch state {
+                        case "done": "已完成"
+                        case "running": "执行中"
+                        case "queued": "排队中"
+                        case "failed": "失败"
+                        default: "全部状态"
+                        }
+                    }, symbol: "line.3.horizontal.decrease.circle")
+                    .liquidGlassID("state-filter", in: filterNS)
+
+                    GlassSelect(title: "模式", selection: $filterMode, options: ["all", "daily", "replay"], label: { mode in
+                        mode == "all" ? "全部模式" : Formatters.modeName(mode)
+                    }, symbol: "waveform.path.ecg")
+                    .liquidGlassID("mode-filter", in: filterNS)
+
+                    Spacer()
+
+                    if selection.count >= 2 {
+                        Button("对比选中 (\(selection.count))") {
+                            store.compareJobIds = Array(selection).sorted()
+                            store.showCompareSheet = true
+                        }
+                        .liquidGlassButton(.prominent)
+                        .controlSize(.small)
+                        .liquidGlassID("compare-action", in: filterNS)
+                        .liquidGlassTransition(.matchedGeometry)
                     }
                 }
-
-                GlassSelect(title: "模式", selection: $filterMode, options: ["all", "daily", "replay"]) { mode in
-                    mode == "all" ? "全部模式" : Formatters.modeName(mode)
-                }
-
-                Spacer()
-
-                if selection.count >= 2 {
-                    Button("对比选中 (\(selection.count))") {
-                        store.compareJobIds = Array(selection).sorted()
-                        store.showCompareSheet = true
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                }
+                .animation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion), value: selection.count >= 2)
             }
             .padding(10)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.bar)
 
             Divider()
 
@@ -160,6 +170,7 @@ struct ResearchLabView: View {
         if let jobId = activeStudyId {
             StudyReportView(store: store, jobId: jobId)
                 .id(jobId)
+                .transition(reduceMotion ? .identity : .opacity)
         } else {
             EmptyStateView(
                 title: "选择一项回测查看报告",

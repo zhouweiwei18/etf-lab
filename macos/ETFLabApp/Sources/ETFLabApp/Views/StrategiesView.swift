@@ -14,6 +14,7 @@ struct StrategiesView: View {
             }
             .padding(20)
         }
+        .liquidScrollEdgeEffect()
         .alert("确认永久停止该模拟账户？", isPresented: Binding(
             get: { stopCandidate != nil },
             set: { if !$0 { stopCandidate = nil } }
@@ -66,22 +67,23 @@ struct StrategiesView: View {
 
                             Spacer(minLength: 4)
 
-                            HStack {
-                                Button("用此策略回测…") {
-                                    store.selectedSection = .research
-                                    store.openNewStudy(prefillStrategy: item.id)
+                            GlassContainer(spacing: 8) {
+                                HStack(spacing: 8) {
+                                    Button("用此策略回测…") {
+                                        store.selectedSection = .research
+                                        store.openNewStudy(prefillStrategy: item.id)
+                                    }
+                                    .liquidGlassButton(.regular)
+                                    Button("新建模拟账户…") {
+                                        store.openNewAccount(strategy: item.id)
+                                    }
+                                    .liquidGlassButton(.prominent)
                                 }
-                                Button("新建模拟账户…") {
-                                    store.openNewAccount(strategy: item.id)
-                                }
-                                .buttonStyle(.borderedProminent)
                             }
                             .controlSize(.small)
                         }
-                        .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
                     }
                 }
             }
@@ -96,7 +98,7 @@ struct StrategiesView: View {
                 Spacer()
                 if let data = store.strategiesData, !data.accounts.isEmpty {
                     Button("新建模拟账户…") { store.openNewAccount() }
-                        .buttonStyle(.borderedProminent)
+                        .liquidGlassButton(.prominent)
                         .controlSize(.small)
                 }
             }
@@ -132,43 +134,48 @@ struct StrategiesView: View {
 
                             Spacer()
 
-                            HStack(spacing: 8) {
-                                Button("模拟交易") {
-                                    Task {
-                                        await store.selectPaperAccount(acc.id)
-                                        store.selectedSection = .paper
+                            GlassContainer(spacing: 8) {
+                                HStack(spacing: 8) {
+                                    Button("模拟交易") {
+                                        Task {
+                                            await store.selectPaperAccount(acc.id)
+                                            store.selectedSection = .paper
+                                        }
                                     }
-                                }
+                                    .liquidGlassButton(.regular)
 
-                                if acc.state == "frozen" {
-                                    Button("查看对账异常") {
-                                        store.selectedSection = .system
+                                    if acc.state == "frozen" {
+                                        Button("查看对账异常") {
+                                            store.selectedSection = .system
+                                        }
+                                        .liquidGlassButton(.destructive)
                                     }
-                                    .tint(.red)
-                                }
-                                if acc.allowedActions.contains("pause") {
-                                    Button("暂停") {
-                                        executeAccountAction(account: acc.id, action: "pause")
+                                    if acc.allowedActions.contains("pause") {
+                                        Button("暂停") {
+                                            executeAccountAction(account: acc.id, action: "pause")
+                                        }
+                                        .liquidGlassButton(.regular)
+                                        .disabled(pendingActionAccount == acc.id)
                                     }
-                                    .disabled(pendingActionAccount == acc.id)
-                                }
-                                if acc.allowedActions.contains("resume") {
-                                    Button("恢复") {
-                                        executeAccountAction(account: acc.id, action: "resume")
+                                    if acc.allowedActions.contains("resume") {
+                                        Button("恢复") {
+                                            executeAccountAction(account: acc.id, action: "resume")
+                                        }
+                                        .liquidGlassButton(.prominent)
+                                        .disabled(pendingActionAccount == acc.id)
                                     }
-                                    .buttonStyle(.borderedProminent)
-                                    .disabled(pendingActionAccount == acc.id)
-                                }
-                                if acc.allowedActions.contains("stop") {
-                                    Button("停止", role: .destructive) {
-                                        stopCandidate = acc
+                                    if acc.allowedActions.contains("stop") {
+                                        Button("停止", role: .destructive) {
+                                            stopCandidate = acc
+                                        }
+                                        .liquidGlassButton(.destructive)
+                                        .disabled(pendingActionAccount == acc.id)
                                     }
-                                    .disabled(pendingActionAccount == acc.id)
-                                }
-                                if acc.state == "stopped" {
-                                    Text("只读归档")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                    if acc.state == "stopped" {
+                                        Text("只读归档")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                             .controlSize(.small)
@@ -180,8 +187,7 @@ struct StrategiesView: View {
                         }
                     }
                 }
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                .surfaceCard(cornerRadius: GlassTokens.cardRadius)
             }
         }
     }
@@ -273,16 +279,19 @@ struct NewAccountSheet: View {
 
             Divider()
 
-            HStack {
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(isSubmitting ? "正在创建…" : "创建账户") {
-                    submit()
+            GlassContainer(spacing: 8) {
+                HStack {
+                    Button("取消") { dismiss() }
+                        .liquidGlassButton(.regular)
+                        .keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(isSubmitting ? "正在创建…" : "创建账户") {
+                        submit()
+                    }
+                    .liquidGlassButton(.prominent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isSubmitting)
                 }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isSubmitting)
             }
             .padding(16)
         }

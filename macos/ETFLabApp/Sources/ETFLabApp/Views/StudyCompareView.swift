@@ -59,6 +59,7 @@ struct StudyCompareView: View {
                 }
                 Spacer()
                 Button("关闭") { dismiss() }
+                    .liquidGlassButton(.regular)
                     .keyboardShortcut(.cancelAction)
             }
             .padding(18)
@@ -99,8 +100,7 @@ struct StudyCompareView: View {
                             }
                         }
                         .frame(height: 250)
-                        .padding(14)
-                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
 
                         HStack(spacing: 14) {
                             ForEach(Array(comparison.items.enumerated()), id: \.element.id) { idx, item in
@@ -148,6 +148,7 @@ struct StudyCompareView: View {
                     }
                     .padding(18)
                 }
+                .liquidScrollEdgeEffect()
             }
         }
         .frame(width: 920, height: 640)

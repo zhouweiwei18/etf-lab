@@ -4,6 +4,7 @@ import SwiftUI
 struct MarketAIView: View {
     @Bindable var store: AppStore
     @State private var prefs = Preferences.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var chartMode: ChartMode = .intraday
     @State private var showDeepSeekSettings = false
@@ -43,14 +44,17 @@ struct MarketAIView: View {
             addSymbolSheet
         }
         .sheet(isPresented: $showDeepSeekSettings) {
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("配置 DeepSeek").font(.headline)
                 DeepSeekSettingsForm(store: store)
-                Button("完成") { showDeepSeekSettings = false }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack {
+                    Spacer()
+                    Button("完成") { showDeepSeekSettings = false }
+                        .liquidGlassButton(.prominent)
+                }
             }
-            .padding(16)
-            .frame(width: 540, height: 375)
+            .padding(18)
+            .frame(width: 540, height: 390)
         }
         .task(id: DetailTaskID(client: store.client.map(ObjectIdentifier.init), symbol: store.selectedMarketSymbol)) {
             deepSeekAnalysis = nil
@@ -77,33 +81,45 @@ struct MarketAIView: View {
 
     private var watchlistPane: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 6) {
                 Text("自选 ETF")
                     .font(.headline)
-                Spacer()
-                Button {
-                    showDeepSeekSettings = true
-                } label: {
-                    Image(systemName: "key")
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                GlassContainer(spacing: 6) {
+                    HStack(spacing: 6) {
+                        Button {
+                            showDeepSeekSettings = true
+                        } label: {
+                            Image(systemName: "key")
+                                .font(.caption)
+                        }
+                        .liquidGlassButton(.regular)
+                        .controlSize(.small)
+                        .help("配置 DeepSeek API Key")
+                        .accessibilityLabel("配置 DeepSeek API Key")
+
+                        GlassChipToggle(title: "自动", isOn: $prefs.marketAutoRefresh)
+                            .help("每 15 秒自动刷新行情")
+
+                        Button {
+                            newSymbolInput = ""
+                            addSymbolError = nil
+                            showAddSymbolSheet = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .liquidGlassButton(.prominent)
+                        .controlSize(.small)
+                        .help("添加自选 ETF")
+                        .accessibilityLabel("添加自选 ETF")
+                    }
                 }
-                .help("配置 DeepSeek API Key")
-                .accessibilityLabel("配置 DeepSeek API Key")
-                Toggle("自动刷新", isOn: $prefs.marketAutoRefresh)
-                    .toggleStyle(.checkbox)
-                    .font(.caption)
-                Button {
-                    newSymbolInput = ""
-                    addSymbolError = nil
-                    showAddSymbolSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .controlSize(.small)
-                .help("添加自选 ETF")
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(.vertical, 9)
+            .background(.bar)
 
             Divider()
 
@@ -212,6 +228,7 @@ struct MarketAIView: View {
                 }
                 .padding(18)
             }
+            .liquidScrollEdgeEffect()
         } else if let error = store.marketDetailError {
             EmptyStateView(
                 title: "行情加载失败", systemImage: "exclamationmark.triangle",
@@ -236,7 +253,7 @@ struct MarketAIView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                             .background(Color.primary.opacity(0.06), in: Capsule())
-                        StatusBadge("公开免费行情 · 仅个人研究", tone: .blue)
+                        StatusBadge("公开免费行情 · 仅个人研究", tone: .blue, prominentGlass: true)
                     }
                     if let q = detail.quote {
                         Text("更新时间：\(q.quoteTime)")
@@ -276,14 +293,13 @@ struct MarketAIView: View {
                     Button(store.isSyncingSnapshot ? "正在同步快照…" : "一键同步回测快照") {
                         Task { await store.syncPublicSnapshotNow() }
                     }
+                    .liquidGlassButton(.prominent)
                     .controlSize(.small)
                     .disabled(store.isSyncingSnapshot)
                 }
             }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private func quoteStat(_ label: String, _ value: String) -> some View {
@@ -306,18 +322,21 @@ struct MarketAIView: View {
                     .font(.headline)
                 Spacer()
                 GlassSegmentedControl(title: "图表模式", selection: $chartMode, options: ChartMode.allCases, label: { $0.rawValue })
-                    .frame(width: 210)
+                    .frame(width: 220)
             }
 
-            if chartMode == .intraday {
-                intradayChart(detail)
-            } else {
-                dailyKlineChart(detail)
+            Group {
+                if chartMode == .intraday {
+                    intradayChart(detail)
+                        .transition(reduceMotion ? .identity : .opacity)
+                } else {
+                    dailyKlineChart(detail)
+                        .transition(reduceMotion ? .identity : .opacity)
+                }
             }
+            .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: chartMode)
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     @ViewBuilder
@@ -337,6 +356,9 @@ struct MarketAIView: View {
                     Text("分钟成交 \(hovered.volumeLots) 手").font(.caption).foregroundStyle(.secondary)
                 }
                 .monospacedDigit()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: GlassTokens.smallRadius, style: .continuous))
             }
 
             Chart {
@@ -414,6 +436,9 @@ struct MarketAIView: View {
                     if let m120 = hovered.ma120 { Text(String(format: "MA120 %.3f", m120)).font(.caption).foregroundStyle(.gray) }
                 }
                 .monospacedDigit()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: GlassTokens.smallRadius, style: .continuous))
             }
 
             Chart {
@@ -575,9 +600,7 @@ struct MarketAIView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private func deepSeekCard(_ detail: MarketDetailResponse) -> some View {
@@ -590,13 +613,14 @@ struct MarketAIView: View {
                     Button(isAnalyzingDeepSeek ? "DeepSeek 分析中…" : "立即研判当前标的") {
                         runDeepSeekAnalysis(symbol: detail.symbol)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .liquidGlassButton(.prominent)
                     .controlSize(.small)
                     .disabled(isAnalyzingDeepSeek || detail.quote == nil)
                 } else {
                     Button("配置 DeepSeek API Key…") {
                         showDeepSeekSettings = true
                     }
+                    .liquidGlassButton(.regular)
                     .controlSize(.small)
                 }
             }
@@ -656,15 +680,16 @@ struct MarketAIView: View {
                                 .padding(.top, 4)
                         }
                         .font(.caption)
+                        .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: showReasoning)
                     }
                 }
                 .padding(12)
-                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous))
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.985)))
             }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: deepSeekAnalysis != nil)
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private func forecastHistoryCard(_ detail: MarketDetailResponse) -> some View {
@@ -719,9 +744,7 @@ struct MarketAIView: View {
                 .frame(height: 190)
             }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 
     private var addSymbolSheet: some View {
@@ -737,21 +760,26 @@ struct MarketAIView: View {
                 Text(addSymbolError)
                     .font(.caption)
                     .foregroundStyle(Color(nsColor: .systemRed))
+                    .transition(reduceMotion ? .identity : .opacity)
             }
-            HStack {
-                Button("取消") { showAddSymbolSheet = false }
-                    .keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(isAddingSymbol ? "正在查询…" : "添加") {
-                    submitAddSymbol()
+            GlassContainer(spacing: 8) {
+                HStack {
+                    Button("取消") { showAddSymbolSheet = false }
+                        .liquidGlassButton(.regular)
+                        .keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(isAddingSymbol ? "正在查询…" : "添加") {
+                        submitAddSymbol()
+                    }
+                    .liquidGlassButton(.prominent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isAddingSymbol || newSymbolInput.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isAddingSymbol || newSymbolInput.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
+        .animation(GlassTokens.animation(GlassTokens.snappySpring, reduceMotion: reduceMotion), value: addSymbolError)
         .padding(18)
-        .frame(width: 380)
+        .frame(width: 390)
     }
 
     private func submitAddSymbol() {

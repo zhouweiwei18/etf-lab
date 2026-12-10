@@ -4,19 +4,59 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var store: AppStore
     @State private var prefs = Preferences.shared
-    var body: some View {
-        TabView {
-            generalTab
-                .tabItem { Label("通用", systemImage: "gearshape") }
-            DeepSeekSettingsForm(store: store)
-                .tabItem { Label("AI 模型 (DeepSeek)", systemImage: "sparkles") }
-            displayTab
-                .tabItem { Label("显示与配色", systemImage: "paintpalette") }
-            storageTab
-                .tabItem { Label("数据目录", systemImage: "externaldrive") }
+    @State private var selectedTab: SettingsTab = .general
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    enum SettingsTab: String, CaseIterable, Identifiable {
+        case general = "通用"
+        case ai = "AI 模型 (DeepSeek)"
+        case display = "显示与配色"
+        case storage = "数据目录"
+
+        var id: String { rawValue }
+
+        var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .ai: "sparkles"
+            case .display: "paintpalette"
+            case .storage: "externaldrive"
+            }
         }
-        .frame(width: 540, height: 350)
-        .padding(16)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GlassSegmentedControl(
+                title: "设置分类",
+                selection: $selectedTab,
+                options: SettingsTab.allCases,
+                label: { $0.rawValue },
+                symbol: { $0.symbol }
+            )
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            Divider()
+
+            Group {
+                switch selectedTab {
+                case .general:
+                    generalTab
+                case .ai:
+                    DeepSeekSettingsForm(store: store)
+                case .display:
+                    displayTab
+                case .storage:
+                    storageTab
+                }
+            }
+            .transition(reduceMotion ? .identity : .opacity)
+            .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: selectedTab)
+        }
+        .frame(width: 600, height: 400)
     }
 
     private var generalTab: some View {
@@ -36,10 +76,14 @@ struct SettingsView: View {
 
     private var displayTab: some View {
         Form {
-            Picker("外观主题", selection: $prefs.appearanceMode) {
-                ForEach(Preferences.AppearanceMode.allCases) { mode in
-                    Text(mode.label).tag(mode)
-                }
+            LabeledContent("外观主题") {
+                GlassSegmentedControl(
+                    title: "外观主题",
+                    selection: $prefs.appearanceMode,
+                    options: Preferences.AppearanceMode.allCases,
+                    label: { $0.label }
+                )
+                .frame(width: 260)
             }
             .onChange(of: prefs.appearanceMode) { _, mode in
                 NSApp.appearance = mode.nsAppearance
@@ -60,9 +104,13 @@ struct SettingsView: View {
                     .font(.caption)
                     .textSelection(.enabled)
             }
-            HStack {
-                Button("打开数据目录") { store.openDataFolder() }
-                Button("打开日志目录") { store.openLogsFolder() }
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("打开数据目录") { store.openDataFolder() }
+                        .liquidGlassButton(.regular)
+                    Button("打开日志目录") { store.openLogsFolder() }
+                        .liquidGlassButton(.regular)
+                }
             }
         }
         .formStyle(.grouped)
@@ -76,6 +124,7 @@ struct DeepSeekSettingsForm: View {
     @State private var keyStatusMessage: String?
     @State private var keyStatusIsError = false
     @State private var isTestingKey = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trimmedKey: String {
         deepseekKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -95,37 +144,41 @@ struct DeepSeekSettingsForm: View {
 
             TextField("API Base URL", text: $prefs.deepseekBaseURL)
 
-            HStack {
-                Button("保存密钥") {
-                    if prefs.saveDeepSeekKey(deepseekKeyInput) {
-                        deepseekKeyInput = ""
-                        keyStatusMessage = "已保存至 macOS 钥匙串"
-                        keyStatusIsError = false
-                    } else {
-                        keyStatusMessage = "无法保存到 macOS 钥匙串，请检查登录钥匙串是否已解锁"
-                        keyStatusIsError = true
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isTestingKey || trimmedKey.isEmpty)
-
-                Button(isTestingKey ? "正在测试…" : "测试连通性") {
-                    testDeepSeek()
-                }
-                .disabled(isTestingKey || (trimmedKey.isEmpty && !prefs.hasDeepSeekKey))
-
-                if prefs.hasDeepSeekKey {
-                    Button("清除密钥", role: .destructive) {
-                        if prefs.saveDeepSeekKey("") {
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("保存密钥") {
+                        if prefs.saveDeepSeekKey(deepseekKeyInput) {
                             deepseekKeyInput = ""
-                            keyStatusMessage = "已清除钥匙串中的密钥"
+                            keyStatusMessage = "已保存至 macOS 钥匙串"
                             keyStatusIsError = false
                         } else {
-                            keyStatusMessage = "无法清除密钥，请检查 macOS 钥匙串访问权限"
+                            keyStatusMessage = "无法保存到 macOS 钥匙串，请检查登录钥匙串是否已解锁"
                             keyStatusIsError = true
                         }
                     }
-                    .disabled(isTestingKey)
+                    .liquidGlassButton(.prominent)
+                    .disabled(isTestingKey || trimmedKey.isEmpty)
+
+                    Button(isTestingKey ? "正在测试…" : "测试连通性") {
+                        testDeepSeek()
+                    }
+                    .liquidGlassButton(.regular)
+                    .disabled(isTestingKey || (trimmedKey.isEmpty && !prefs.hasDeepSeekKey))
+
+                    if prefs.hasDeepSeekKey {
+                        Button("清除密钥", role: .destructive) {
+                            if prefs.saveDeepSeekKey("") {
+                                deepseekKeyInput = ""
+                                keyStatusMessage = "已清除钥匙串中的密钥"
+                                keyStatusIsError = false
+                            } else {
+                                keyStatusMessage = "无法清除密钥，请检查 macOS 钥匙串访问权限"
+                                keyStatusIsError = true
+                            }
+                        }
+                        .liquidGlassButton(.destructive)
+                        .disabled(isTestingKey)
+                    }
                 }
             }
 
@@ -133,8 +186,10 @@ struct DeepSeekSettingsForm: View {
                 Text(keyStatusMessage)
                     .font(.caption)
                     .foregroundStyle(keyStatusIsError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
+                    .transition(reduceMotion ? .identity : .opacity)
             }
         }
+        .animation(GlassTokens.animation(GlassTokens.snappySpring, reduceMotion: reduceMotion), value: keyStatusMessage)
         .formStyle(.grouped)
     }
 

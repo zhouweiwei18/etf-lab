@@ -28,33 +28,25 @@ struct MainSplitView: View {
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 195, ideal: 215, max: 260)
         } detail: {
-            VStack(spacing: 0) {
-                if let banner = store.bannerMessage {
-                    HStack(spacing: 10) {
-                        Image(systemName: store.bannerIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(store.bannerIsError ? Color(nsColor: .systemRed) : Color(nsColor: .systemGreen))
-                        Text(banner)
-                            .font(.callout)
-                            .lineLimit(2)
-                        Spacer()
-                        Button {
-                            store.dismissBanner()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background((store.bannerIsError ? Color.red : Color.green).opacity(0.12))
-                    .transition(reduceMotion ? .identity : .opacity)
-                }
-
+            ZStack {
                 detailContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(store.selectedSection)
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.992)))
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: store.bannerMessage != nil)
+            .animation(GlassTokens.animation(GlassTokens.smoothSpring, reduceMotion: reduceMotion), value: store.selectedSection)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                if let banner = store.bannerMessage {
+                    GlassFloatingBanner(
+                        message: banner,
+                        isError: store.bannerIsError,
+                        onDismiss: { store.dismissBanner() }
+                    )
+                    .transition(reduceMotion ? .identity : .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.96)))
+                    .zIndex(10)
+                }
+            }
+            .animation(GlassTokens.animation(GlassTokens.morphSpring, reduceMotion: reduceMotion), value: store.bannerMessage != nil)
             .navigationTitle(store.selectedSection.title)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -67,12 +59,13 @@ struct MainSplitView: View {
                                 .frame(width: 8, height: 8)
                             Text(enginePillText)
                                 .font(.caption.weight(.medium))
+                                .contentTransition(.numericText())
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .modifier(GlassSurface(interactive: true))
+                        .liquidGlass(in: Capsule(), interactive: true, tint: engineStatusColor.opacity(0.16))
                     }
-                    .buttonStyle(GlassControlButtonStyle())
+                    .buttonStyle(.plain)
                     .popover(isPresented: $showEnginePopover, arrowEdge: .bottom) {
                         EnginePopoverContent(store: store)
                     }
@@ -83,36 +76,17 @@ struct MainSplitView: View {
                         Label("刷新", systemImage: "arrow.clockwise")
                     }
                     .help("刷新当前页面数据 (⌘R)")
+                }
 
-                    if store.selectedSection == .market {
-                        Button {
-                            Task { await store.syncPublicSnapshotNow() }
-                        } label: {
-                            Label(store.isSyncingSnapshot ? "正在同步…" : "同步回测快照", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(store.isSyncingSnapshot)
-                    } else if store.selectedSection == .research {
-                        Button {
-                            store.openNewStudy()
-                        } label: {
-                            Label("新建回测", systemImage: "plus")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else if store.selectedSection == .snapshots {
-                        Button {
-                            store.openSnapshotImporterPanel()
-                        } label: {
-                            Label("导入快照", systemImage: "square.and.arrow.down")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else if store.selectedSection == .strategies {
-                        Button {
-                            store.openNewAccount()
-                        } label: {
-                            Label("新建账户", systemImage: "person.badge.plus")
-                        }
-                        .buttonStyle(.borderedProminent)
+                if hasPrimaryContextToolbarAction {
+                    #if compiler(>=6.2)
+                    if #available(macOS 26.0, *) {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                    }
+                    #endif
+
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        primaryContextToolbarButton
                     }
                 }
             }
@@ -154,6 +128,49 @@ struct MainSplitView: View {
         }
     }
 
+    private var hasPrimaryContextToolbarAction: Bool {
+        switch store.selectedSection {
+        case .market, .research, .snapshots, .strategies:
+            return true
+        case .dashboard, .paper, .system:
+            return false
+        }
+    }
+
+    @ViewBuilder
+    private var primaryContextToolbarButton: some View {
+        if store.selectedSection == .market {
+            Button {
+                Task { await store.syncPublicSnapshotNow() }
+            } label: {
+                Label(store.isSyncingSnapshot ? "正在同步…" : "同步回测快照", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .liquidGlassButton(.prominent)
+            .disabled(store.isSyncingSnapshot)
+        } else if store.selectedSection == .research {
+            Button {
+                store.openNewStudy()
+            } label: {
+                Label("新建回测", systemImage: "plus")
+            }
+            .liquidGlassButton(.prominent)
+        } else if store.selectedSection == .snapshots {
+            Button {
+                store.openSnapshotImporterPanel()
+            } label: {
+                Label("导入快照", systemImage: "square.and.arrow.down")
+            }
+            .liquidGlassButton(.prominent)
+        } else if store.selectedSection == .strategies {
+            Button {
+                store.openNewAccount()
+            } label: {
+                Label("新建账户", systemImage: "person.badge.plus")
+            }
+            .liquidGlassButton(.prominent)
+        }
+    }
+
     private func sidebarRow(_ section: NavigationSection, badge: String? = nil, badgeColor: Color = .secondary) -> some View {
         HStack {
             Label(section.title, systemImage: section.symbol)
@@ -162,10 +179,16 @@ struct MainSplitView: View {
                 Text(badge)
                     .font(.caption2.weight(.semibold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .foregroundStyle(badgeColor == .red ? .white : .secondary)
                     .background(badgeColor == .red ? Color.red : Color.primary.opacity(0.08), in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder((badgeColor == .red ? Color.red : Color.primary).opacity(0.14), lineWidth: 0.6)
+                            .allowsHitTesting(false)
+                    }
             }
         }
         .tag(section)
@@ -236,7 +259,8 @@ private struct EnginePopoverContent: View {
                 Spacer()
                 StatusBadge(
                     store.supervisor.state.isRunning ? "运行中" : "未运行",
-                    tone: store.supervisor.state.isRunning ? .green : .gray
+                    tone: store.supervisor.state.isRunning ? .green : .gray,
+                    prominentGlass: true
                 )
             }
             Text(store.supervisor.state.label)
@@ -255,23 +279,28 @@ private struct EnginePopoverContent: View {
 
             Divider()
 
-            HStack {
-                if store.supervisor.state.isRunning {
-                    Button("停止引擎") {
-                        Task { await store.supervisor.stop() }
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if store.supervisor.state.isRunning {
+                        Button("停止引擎") {
+                            Task { await store.supervisor.stop() }
+                        }
+                        .liquidGlassButton(.regular)
+                    } else {
+                        Button("启动引擎") {
+                            store.supervisor.start()
+                        }
+                        .liquidGlassButton(.prominent)
                     }
-                } else {
-                    Button("启动引擎") {
-                        store.supervisor.start()
+                    Spacer()
+                    Button("系统页") {
+                        store.selectedSection = .system
                     }
-                    .buttonStyle(.borderedProminent)
-                }
-                Spacer()
-                Button("系统页") {
-                    store.selectedSection = .system
-                }
-                Button("数据目录") {
-                    store.openDataFolder()
+                    .liquidGlassButton(.regular)
+                    Button("数据目录") {
+                        store.openDataFolder()
+                    }
+                    .liquidGlassButton(.regular)
                 }
             }
             .controlSize(.small)

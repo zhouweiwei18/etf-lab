@@ -90,11 +90,13 @@ struct NavChartsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle("显示买卖日标记", isOn: $showTradeMarkers)
-                    .toggleStyle(.checkbox)
-                    .font(.caption)
-                GlassSegmentedControl(title: "视图模式", selection: $displayAsReturn, options: [false, true], label: { $0 ? "累计收益率（%）" : "净值（元）" })
-                    .frame(width: 230)
+                GlassContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        GlassChipToggle(title: "买卖日标记", systemImage: "mappin.and.ellipse", isOn: $showTradeMarkers)
+                        GlassSegmentedControl(title: "视图模式", selection: $displayAsReturn, options: [false, true], label: { $0 ? "累计收益率（%）" : "净值（元）" })
+                            .frame(width: 230)
+                    }
+                }
             }
 
             if let hovered = hoveredPoint {
@@ -124,9 +126,9 @@ struct NavChartsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: GlassTokens.innerRadius, style: .continuous))
             }
 
             if navSeries.isEmpty {
@@ -278,11 +280,6 @@ struct NavChartsView: View {
                 .font(.caption)
             }
         }
-        .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-        )
+        .surfaceCard(cornerRadius: GlassTokens.cardRadius, padding: 14)
     }
 }
