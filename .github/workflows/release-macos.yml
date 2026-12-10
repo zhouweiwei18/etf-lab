@@ -1,0 +1,53 @@
+name: Release macOS
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure Apple Silicon build
+        run: |
+          test "$(uname -m)" = arm64
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          test "${sdk%%.*}" -ge 26
+          if ! command -v uv >/dev/null; then
+            brew install uv
+          fi
+          uv sync --locked --managed-python --python 3.12 --extra market --extra rq
+          version=$(.venv/bin/python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          test "v$version" = "$GITHUB_REF_NAME"
+          printf 'DMG=ETF-Lab-v%s-arm64.dmg\n' "$version" >> "$GITHUB_ENV"
+      - name: Run macOS tests
+        env:
+          ETFLAB_TEST_MAC_ISOLATION: '1'
+        run: .venv/bin/python -B -m unittest discover -s tests -v
+      - name: Build and verify installer
+        run: |
+          .venv/bin/python -B scripts/build_macos_app.py "versions/$DMG"
+          cd versions
+          shasum -a 256 "$DMG" > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "versions/$DMG" versions/SHA256SUMS.txt \
+            --verify-tag --latest --title "ETF Lab $GITHUB_REF_NAME" --generate-notes
