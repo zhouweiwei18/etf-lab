@@ -226,13 +226,27 @@ def diagnose_study(
         require_json=True,
     )
     parsed = _extract_json_object(content)
+    valid_ratings = {"优秀", "良好", "一般", "偏弱"}
+    raw_rating = str(parsed.get("rating") or "").strip()
+    summary = str(parsed.get("summary") or "").strip()
+    strengths = [str(x).strip() for x in parsed.get("strengths", [])[:5] if str(x).strip()] if isinstance(parsed.get("strengths"), list) else []
+    weaknesses = [str(x).strip() for x in parsed.get("weaknesses", [])[:5] if str(x).strip()] if isinstance(parsed.get("weaknesses"), list) else []
+    cost_analysis = str(parsed.get("cost_and_drawdown_analysis") or "").strip()
+    improvements = [str(x).strip() for x in parsed.get("improvements", [])[:5] if str(x).strip()] if isinstance(parsed.get("improvements"), list) else []
+    has_evidence = bool(strengths or weaknesses or cost_analysis or improvements)
+    if raw_rating not in valid_ratings or not summary or not has_evidence:
+        rating = "无法评级"
+        if not summary:
+            summary = "模型未返回有效的结构化诊断依据，无法评级"
+    else:
+        rating = raw_rating
     return {
         "model": (model or DEFAULT_MODEL).strip(),
-        "rating": str(parsed.get("rating") or "良好"),
-        "summary": str(parsed.get("summary") or "已完成回测诊断"),
-        "strengths": [str(x) for x in parsed.get("strengths", [])[:5]] if isinstance(parsed.get("strengths"), list) else [],
-        "weaknesses": [str(x) for x in parsed.get("weaknesses", [])[:5]] if isinstance(parsed.get("weaknesses"), list) else [],
-        "cost_and_drawdown_analysis": str(parsed.get("cost_and_drawdown_analysis") or ""),
-        "improvements": [str(x) for x in parsed.get("improvements", [])[:5]] if isinstance(parsed.get("improvements"), list) else [],
+        "rating": rating,
+        "summary": summary,
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "cost_and_drawdown_analysis": cost_analysis,
+        "improvements": improvements,
         "reasoning_summary": reasoning[:800] if reasoning else None,
     }

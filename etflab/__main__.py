@@ -16,16 +16,37 @@ from .worker import ResearchWorker
 
 def _snapshot_event_state(ledger):
     if not ledger.path.is_file():
-        return {}, {}, 0
+        return {}, {}, 0, None
     commands = {row["id"]: row["result"] for row in ledger.rows("SELECT id,result FROM command")}
     studies = {row["id"]: row["state"] for row in ledger.rows("SELECT id,state FROM study_job")}
     issues = ledger.rows("SELECT COALESCE(MAX(id),0) AS max_id FROM reconcile_issue")[0]["max_id"]
-    return commands, studies, issues
+    fills_row = ledger.rows("SELECT COUNT(*) AS n, COALESCE(MAX(processed),'') AS last FROM fill")[0]
+    orders_row = ledger.rows(
+        "SELECT COUNT(*) AS n, "
+        "COALESCE(SUM(CASE WHEN state='expired' THEN 1 ELSE 0 END),0) AS exp, "
+        "COALESCE(SUM(CASE WHEN state='filled' THEN 1 ELSE 0 END),0) AS fil, "
+        "COALESCE(SUM(CASE WHEN state='partial' THEN 1 ELSE 0 END),0) AS par, "
+        "COALESCE(SUM(CASE WHEN state='rejected' THEN 1 ELSE 0 END),0) AS rej, "
+        "COALESCE(SUM(CASE WHEN state='cancelled' THEN 1 ELSE 0 END),0) AS can "
+        "FROM orders"
+    )[0]
+    marks_row = ledger.rows(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(cash+holdings+receivable),0) AS total, "
+        "COALESCE(SUM(final),0) AS finals FROM mark"
+    )[0]
+    cash_row = ledger.rows("SELECT COALESCE(SUM(cash),0) AS total FROM account")[0]
+    trading_sig = (
+        (fills_row["n"], fills_row["last"]),
+        (orders_row["n"], orders_row["exp"], orders_row["fil"], orders_row["par"], orders_row["rej"], orders_row["can"]),
+        (marks_row["n"], marks_row["total"], marks_row["finals"]),
+        cash_row["total"],
+    )
+    return commands, studies, issues, trading_sig
 
 
 def _emit_state_changes(ledger, previous_state, on_event):
-    prev_cmds, prev_studies, prev_issue_id = previous_state
-    curr_cmds, curr_studies, curr_issue_id = _snapshot_event_state(ledger)
+    prev_cmds, prev_studies, prev_issue_id, prev_trading = previous_state
+    curr_cmds, curr_studies, curr_issue_id, curr_trading = _snapshot_event_state(ledger)
     cmd_changed = [
         {"id": cid, "result": res}
         for cid, res in curr_cmds.items()
@@ -33,7 +54,8 @@ def _emit_state_changes(ledger, previous_state, on_event):
     ]
     if cmd_changed:
         on_event("command_updated", {"commands": cmd_changed})
-        on_event("accounts_updated", {"reason": "command_applied"})
+    if cmd_changed or (curr_trading is not None and prev_trading != curr_trading):
+        on_event("accounts_updated", {"reason": "command_applied" if cmd_changed else "ledger_updated"})
     study_changed = [
         {"id": sid, "state": state}
         for sid, state in curr_studies.items()
@@ -43,7 +65,7 @@ def _emit_state_changes(ledger, previous_state, on_event):
         on_event("study_updated", {"studies": study_changed})
     if curr_issue_id > prev_issue_id:
         on_event("reconcile_issue", {"latest_id": curr_issue_id})
-    return curr_cmds, curr_studies, curr_issue_id
+    return curr_cmds, curr_studies, curr_issue_id, curr_trading
 
 
 def run_scheduler(root, once=False, ready=None, *, stopped=None, wakeup=None, on_event=None):

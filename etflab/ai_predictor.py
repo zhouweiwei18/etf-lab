@@ -1,7 +1,7 @@
 """纯 Python 无未来函数定量 AI 预测与预测命中率复盘引擎。"""
 import json
 import math
-from datetime import datetime
+from datetime import date, datetime, time as wall_time
 
 from .domain import SHANGHAI
 
@@ -272,6 +272,7 @@ def predict_symbol(symbol: str, klines: list[dict], *, horizon_days: int = 5) ->
         "symbol": symbol,
         "base_day": base_row["day"],
         "base_price": float(base_row["close"]),
+        "base_adjusted_price": float(base_row["adjusted_close"]),
         "horizon_days": horizon_days,
         "direction": direction,
         "up_probability": round(up_prob, 4),
@@ -289,29 +290,71 @@ def predict_symbol(symbol: str, klines: list[dict], *, horizon_days: int = 5) ->
     }
 
 
-def record_quant_forecast_if_needed(ledger, forecast: dict) -> int | None:
+def _is_session_closed(day_str: str, now: datetime) -> bool:
+    session_day = date.fromisoformat(day_str)
+    current = now.astimezone(SHANGHAI)
+    if session_day < current.date():
+        return True
+    if session_day == current.date():
+        return current.time() >= wall_time(15, 5)
+    return False
+
+
+def record_quant_forecast_if_needed(ledger, forecast: dict, *, now: datetime | None = None) -> int | None:
     if not ledger.path.is_file():
         return None
-    now_iso = datetime.now(SHANGHAI).isoformat(timespec="seconds")
+    current_now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
+    now_iso = current_now.isoformat(timespec="seconds")
+    is_intraday = 0 if _is_session_closed(forecast["base_day"], current_now) else 1
+    base_adj = forecast.get("base_adjusted_price", forecast["base_price"])
+    detail = json.dumps(
+        {"oos_accuracy": forecast["oos_accuracy"], "factors": forecast["factors"]},
+        ensure_ascii=False,
+    )
     with ledger.transaction() as db:
         existing = db.execute(
-            "SELECT id FROM ai_forecast WHERE symbol=? AND base_day=? AND horizon_days=? AND source='quant'",
+            "SELECT id, is_intraday, hit FROM ai_forecast WHERE symbol=? AND base_day=? AND horizon_days=? AND source='quant'",
             (forecast["symbol"], forecast["base_day"], forecast["horizon_days"]),
         ).fetchone()
         if existing:
+            if existing["is_intraday"] == 1 and existing["hit"] is None:
+                db.execute(
+                    """
+                    UPDATE ai_forecast SET
+                        base_price=?, base_adjusted_price=?, direction=?, up_probability=?,
+                        expected_return=?, confidence=?, summary=?, detail_json=?,
+                        is_intraday=?, updated_at=?
+                    WHERE id=?
+                    """,
+                    (
+                        forecast["base_price"],
+                        base_adj,
+                        forecast["direction"],
+                        forecast["up_probability"],
+                        forecast["expected_return"],
+                        forecast["composite_score"],
+                        forecast["summary"],
+                        detail,
+                        is_intraday,
+                        now_iso,
+                        existing["id"],
+                    ),
+                )
             return existing["id"]
         return db.execute(
             """
             INSERT INTO ai_forecast(
-                created_at, symbol, base_day, base_price, horizon_days, source,
-                direction, up_probability, expected_return, confidence, summary, detail_json
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                created_at, symbol, base_day, base_price, base_adjusted_price, horizon_days, source,
+                direction, up_probability, expected_return, confidence, summary, detail_json,
+                is_intraday, updated_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 now_iso,
                 forecast["symbol"],
                 forecast["base_day"],
                 forecast["base_price"],
+                base_adj,
                 forecast["horizon_days"],
                 "quant",
                 forecast["direction"],
@@ -319,28 +362,44 @@ def record_quant_forecast_if_needed(ledger, forecast: dict) -> int | None:
                 forecast["expected_return"],
                 forecast["composite_score"],
                 forecast["summary"],
-                json.dumps({"oos_accuracy": forecast["oos_accuracy"], "factors": forecast["factors"]}, ensure_ascii=False),
+                detail,
+                is_intraday,
+                now_iso,
             ),
         ).lastrowid
 
 
-def record_llm_forecast(ledger, *, symbol: str, base_day: str, base_price: float, horizon_days: int, analysis: dict) -> int | None:
+def record_llm_forecast(
+    ledger,
+    *,
+    symbol: str,
+    base_day: str,
+    base_price: float,
+    base_adjusted_price: float | None = None,
+    horizon_days: int,
+    analysis: dict,
+    now: datetime | None = None,
+) -> int | None:
     if not ledger.path.is_file():
         return None
-    now_iso = datetime.now(SHANGHAI).isoformat(timespec="seconds")
+    current_now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
+    now_iso = current_now.isoformat(timespec="seconds")
+    is_intraday = 0 if _is_session_closed(base_day, current_now) else 1
     with ledger.transaction() as db:
         return db.execute(
             """
             INSERT INTO ai_forecast(
-                created_at, symbol, base_day, base_price, horizon_days, source,
-                direction, up_probability, expected_return, confidence, summary, detail_json
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                created_at, symbol, base_day, base_price, base_adjusted_price, horizon_days, source,
+                direction, up_probability, expected_return, confidence, summary, detail_json,
+                is_intraday, updated_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 now_iso,
                 symbol,
                 base_day,
                 base_price,
+                base_adjusted_price if base_adjusted_price is not None else base_price,
                 horizon_days,
                 "deepseek",
                 analysis["stance"],
@@ -349,19 +408,23 @@ def record_llm_forecast(ledger, *, symbol: str, base_day: str, base_price: float
                 analysis["confidence"],
                 analysis["headline"],
                 json.dumps(analysis, ensure_ascii=False),
+                is_intraday,
+                now_iso,
             ),
         ).lastrowid
 
 
-def backfill_forecasts(ledger, symbol: str, klines: list[dict]) -> int:
+def backfill_forecasts(ledger, symbol: str, klines: list[dict], *, now: datetime | None = None) -> int:
     if not ledger.path.is_file() or not klines:
         return 0
+    current_now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
     days = [row["day"] for row in klines]
     day_to_idx = {row["day"]: idx for idx, row in enumerate(klines)}
     updated = 0
     with ledger.transaction() as db:
         pending = db.execute(
-            "SELECT id, base_day, base_price, horizon_days, direction FROM ai_forecast WHERE symbol=? AND hit IS NULL",
+            "SELECT id, base_day, base_price, base_adjusted_price, horizon_days, direction "
+            "FROM ai_forecast WHERE symbol=? AND hit IS NULL",
             (symbol,),
         ).fetchall()
         for row in pending:
@@ -372,11 +435,18 @@ def backfill_forecasts(ledger, symbol: str, klines: list[dict]) -> int:
             if target_idx >= len(days):
                 continue
             target_row = klines[target_idx]
-            actual_price = float(target_row["close"])
-            base_price = float(row["base_price"])
-            if base_price <= 0:
+            if not _is_session_closed(target_row["day"], current_now):
                 continue
-            actual_return = actual_price / base_price - 1.0
+            actual_price = float(target_row["close"])
+            actual_adj = float(target_row["adjusted_close"])
+            base_adj = (
+                float(row["base_adjusted_price"])
+                if row["base_adjusted_price"] is not None
+                else float(klines[idx]["adjusted_close"])
+            )
+            if base_adj <= 0 or actual_adj <= 0:
+                continue
+            actual_return = actual_adj / base_adj - 1.0
             direction = row["direction"]
             if direction == "bullish":
                 hit = 1 if actual_return > 0 else 0

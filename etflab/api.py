@@ -1,5 +1,6 @@
 """原生 macOS 客户端使用的本地受鉴权 JSON + SSE 引擎 API。"""
 import asyncio
+import hashlib
 import hmac
 import json
 import os
@@ -203,14 +204,22 @@ def _summarize_study_row(row: dict) -> dict:
         "max_drawdown": strategy_metrics.get("maximum_drawdown") if strategy_metrics else None,
         "sharpe": strategy_metrics.get("sharpe") if strategy_metrics else None,
         "missing_days_count": len(strategy_metrics.get("missing", [])) if strategy_metrics else 0,
+        "last_final_date": strategy_metrics.get("last_final_date") if strategy_metrics else None,
     }
 
 
-def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopped=None) -> FastAPI:
+def create_api_app(
+    root: Path,
+    *,
+    token: str,
+    bus: EventBus | None = None,
+    stopped=None,
+    scheduler_thread=None,
+    scheduler_error: list[BaseException] | None = None,
+) -> FastAPI:
     root = root.resolve()
     ledger = Ledger(root / "online.db")
     event_bus = bus or EventBus()
-    recent_study_requests: dict[str, int] = {}
 
     app = FastAPI(title="ETF 量化实验室引擎 API", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
@@ -303,13 +312,27 @@ def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopp
         issue_count = view("SELECT COUNT(*) AS n FROM reconcile_issue")[0]["n"] if ledger.path.exists() else 0
         queued_studies = view("SELECT COUNT(*) AS n FROM study_job WHERE state='queued'")[0]["n"] if ledger.path.exists() else 0
         running_studies = view("SELECT COUNT(*) AS n FROM study_job WHERE state='running'")[0]["n"] if ledger.path.exists() else 0
+        sched_err = str(scheduler_error[0]) if scheduler_error else None
+        sched_alive = (
+            scheduler_thread.is_alive() and not scheduler_error
+            if scheduler_thread is not None
+            else None
+        )
+        if stopped and stopped.is_set():
+            status = "stopping"
+        elif scheduler_error or (scheduler_thread is not None and not scheduler_thread.is_alive()):
+            status = "degraded"
+        else:
+            status = "running"
         return {
-            "status": "stopping" if (stopped and stopped.is_set()) else "running",
+            "status": status,
             "pid": os.getpid(),
             "root": str(root),
             "ledger_initialized": ledger.path.is_file(),
             "scheduler_heartbeat": heartbeat,
             "heartbeat_age_seconds": age_seconds,
+            "scheduler_alive": sched_alive,
+            "scheduler_error": sched_err,
             "admission_status": admission["status"],
             "reconcile_issue_count": issue_count,
             "queued_studies_count": queued_studies,
@@ -711,17 +734,6 @@ def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopp
         if not ledger.path.exists():
             raise ValidationAPIError("调度尚未初始化在线账本")
 
-        if body.client_request_id:
-            existing_id = recent_study_requests.get(body.client_request_id)
-            if existing_id is not None:
-                existing_rows = view("SELECT id,state FROM study_job WHERE id=?", (existing_id,))
-                if existing_rows:
-                    return {
-                        "job_id": existing_id,
-                        "state": existing_rows[0]["state"],
-                        "deduplicated": True,
-                    }
-
         field_errors: dict[str, str] = {}
         if body.mode not in ("daily", "replay"):
             field_errors["mode"] = "回测模式必须为 daily 或 replay"
@@ -740,6 +752,38 @@ def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopp
             snap_info = validate_and_inspect_snapshot(snap_path)
             if not snap_info["valid"]:
                 field_errors["snapshot"] = snap_info["error"] or "快照不存在或格式无效"
+
+        snap_sha256 = snap_info["sha256"] if (snap_info and snap_info["valid"]) else None
+        req_fingerprint = hashlib.sha256(
+            json.dumps([
+                body.snapshot,
+                snap_sha256,
+                body.mode,
+                body.strategy,
+                body.first,
+                body.last,
+                body.capital_cents,
+                body.slippage_bps,
+            ]).encode("utf-8")
+        ).hexdigest()
+
+        if body.client_request_id:
+            existing_rows = view(
+                "SELECT id,state,request_fingerprint FROM study_job WHERE client_request_id=?",
+                (body.client_request_id,),
+            )
+            if existing_rows:
+                existing_fp = existing_rows[0]["request_fingerprint"]
+                if existing_fp is not None and existing_fp != req_fingerprint:
+                    raise ValidationAPIError(
+                        "相同的 client_request_id 已被用于不同参数的回测请求",
+                        {"client_request_id": "请求标识与已有任务参数冲突"},
+                    )
+                return {
+                    "job_id": existing_rows[0]["id"],
+                    "state": existing_rows[0]["state"],
+                    "deduplicated": True,
+                }
 
         if snap_info and snap_info["valid"]:
             if body.mode == "replay" and not snap_info["has_minutes"]:
@@ -790,14 +834,31 @@ def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopp
                 body.last,
                 body.capital_cents,
                 body.slippage_bps,
+                snapshot_sha256=snap_sha256,
+                client_request_id=body.client_request_id,
+                request_fingerprint=req_fingerprint if body.client_request_id else None,
             )
+        except sqlite3.IntegrityError:
+            if body.client_request_id:
+                existing_rows = view(
+                    "SELECT id,state,request_fingerprint FROM study_job WHERE client_request_id=?",
+                    (body.client_request_id,),
+                )
+                if existing_rows:
+                    existing_fp = existing_rows[0]["request_fingerprint"]
+                    if existing_fp is not None and existing_fp != req_fingerprint:
+                        raise ValidationAPIError(
+                            "相同的 client_request_id 已被用于不同参数的回测请求",
+                            {"client_request_id": "请求标识与已有任务参数冲突"},
+                        )
+                    return {
+                        "job_id": existing_rows[0]["id"],
+                        "state": existing_rows[0]["state"],
+                        "deduplicated": True,
+                    }
+            raise
         except ValueError as exc:
             raise ValidationAPIError(str(exc), {"snapshot": str(exc)}) from exc
-
-        if body.client_request_id:
-            if len(recent_study_requests) > 512:
-                recent_study_requests.clear()
-            recent_study_requests[body.client_request_id] = job_id
 
         event_bus.publish("study_updated", {"studies": [{"id": job_id, "state": "queued"}]})
         event_bus.trigger_wakeup()
@@ -1346,12 +1407,14 @@ def create_api_app(root: Path, *, token: str, bus: EventBus | None = None, stopp
 
         base_day = klines[-1]["day"] if klines else datetime.now(SHANGHAI).date().isoformat()
         base_price = float(quote["price"])
+        base_adjusted = float(klines[-1]["adjusted_close"]) if klines else base_price
         if ledger.path.is_file():
             record_llm_forecast(
                 ledger,
                 symbol=norm,
                 base_day=base_day,
                 base_price=base_price,
+                base_adjusted_price=base_adjusted,
                 horizon_days=body.horizon_days,
                 analysis=analysis,
             )

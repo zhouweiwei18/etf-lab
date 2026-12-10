@@ -13,16 +13,31 @@ from .strategies import VERSIONS
 SNAPSHOT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.json")
 
 
-def submit_study(ledger, snapshot, mode, strategy, first, last, capital, slippage):
+def submit_study(
+    ledger,
+    snapshot,
+    mode,
+    strategy,
+    first,
+    last,
+    capital,
+    slippage,
+    *,
+    snapshot_sha256=None,
+    client_request_id=None,
+    request_fingerprint=None,
+):
     if (not SNAPSHOT_NAME.fullmatch(snapshot) or mode not in ("daily", "replay")
             or strategy not in VERSIONS or date.fromisoformat(first) > date.fromisoformat(last)
             or not 0 < capital <= 100_000_000_000 or not 0 <= slippage <= 100):
         raise ValueError("回测输入无效")
     with ledger.transaction() as db:
         return db.execute("""
-            INSERT INTO study_job(snapshot,mode,strategy,first,last,capital,slippage)
-            VALUES(?,?,?,?,?,?,?)
-        """, (snapshot, mode, strategy, first, last, capital, slippage)).lastrowid
+            INSERT INTO study_job(snapshot,mode,strategy,first,last,capital,slippage,
+                                  snapshot_sha256,client_request_id,request_fingerprint)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+        """, (snapshot, mode, strategy, first, last, capital, slippage,
+              snapshot_sha256, client_request_id, request_fingerprint)).lastrowid
 
 
 def sandbox_command(main_directory, root, output, arguments):
@@ -106,10 +121,13 @@ class ResearchWorker:
         output = self.root / "studies" / str(job["id"])
         output.mkdir(parents=True, exist_ok=False)
         data = incoming.read_bytes()
+        frozen_hash = hashlib.sha256(data).hexdigest()
+        expected_hash = job["snapshot_sha256"] if "snapshot_sha256" in job.keys() else None
+        if expected_hash and frozen_hash != expected_hash:
+            raise ValueError("快照文件内容哈希与提交时不一致，已中止回测")
         frozen = output / "snapshot.json"
         frozen.write_bytes(data)
         frozen.chmod(0o400)
-        frozen_hash = hashlib.sha256(data).hexdigest()
         (output / "snapshot.sha256").write_text(frozen_hash)
         entry = Path(__file__).resolve().parent.parent
         arguments = [sys.executable, "-B", "-m", "etflab", job["mode"],

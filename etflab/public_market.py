@@ -15,6 +15,21 @@ from .snapshots_service import import_snapshot_bytes
 
 PUBLIC_SOURCE_LABEL = "公开免费行情（腾讯/新浪 · 仅个人研究）"
 
+VERIFIED_CASH_EVENTS: dict[str, tuple[dict, ...]] = {
+    "SH.510300": (
+        {
+            "id": "510300-20260112",
+            "security": "SH.510300",
+            "per_share": "0.123",
+            "registered_day": "2026-01-16",
+            "ex_day": "2026-01-19",
+            "paid_day": "2026-01-27",
+            "source": "https://www.sse.com.cn/disclosure/fund/announcement/c/new/2026-01-12/510300_20260112_VTCZ.pdf",
+            "builtin": True,
+        },
+    ),
+}
+
 DEFAULT_WATCHLIST = [
     ("SH.510300", "沪深300ETF"),
     ("SZ.159934", "黄金ETF"),
@@ -265,14 +280,17 @@ def fetch_daily_klines(symbol: str, *, count: int = 360, timeout: float = 10.0, 
         unadj_node = json.loads(raw_unadj)["data"][t_code]
         qfq_node = json.loads(raw_qfq)["data"][t_code]
         unadj_rows = _parse_tencent_kline_rows(unadj_node.get("day") or [])
-        qfq_rows = _parse_tencent_kline_rows(qfq_node.get("qfqday") or qfq_node.get("day") or [])
+        qfq_rows = _parse_tencent_kline_rows(qfq_node.get("qfqday") or [])
     except (ValueError, KeyError, TypeError) as exc:
         raise PublicMarketError(f"历史日线解析失败：{exc}") from exc
 
+    if not unadj_rows:
+        raise PublicMarketError(f"{norm} 未返回有效的原始日线数据")
+    if not qfq_rows:
+        raise PublicMarketError(f"{norm} 缺少前复权日线数据，已中止以防退化为原始价格")
     common_days = sorted(set(unadj_rows) & set(qfq_rows))
-    if not common_days:
-        common_days = sorted(unadj_rows)
-        qfq_rows = unadj_rows
+    if not common_days or len(common_days) < len(unadj_rows):
+        raise PublicMarketError(f"{norm} 前复权日线与原始日线日期不一致，已中止以防退化为原始价格")
 
     closes_qfq: list[float] = []
     merged: list[dict] = []
@@ -332,12 +350,20 @@ def _fmt_price(value: Decimal) -> str:
     return f"{value.quantize(Decimal('0.001'))}"
 
 
+def fetch_cash_events(symbol: str) -> list[dict]:
+    """返回已核验的公开分红公告记录（含上交所 510300 现金分红公告）。"""
+    norm = normalize_symbol(symbol)
+    return [dict(item) for item in VERIFIED_CASH_EVENTS.get(norm, ())]
+
+
 def sync_public_snapshot(
     snapshots_dir: Path,
     *,
     days: int = 260,
     include_minutes: bool = True,
     now: datetime | None = None,
+    calendar: list[str] | None = None,
+    cash_events_by_symbol: dict[str, list[dict]] | None = None,
 ) -> dict:
     """拉取 SH.510300 与 SZ.159934 公开历史行情并落盘校验为标准研究快照。"""
     current_now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
@@ -347,19 +373,20 @@ def sync_public_snapshot(
     sh_map = {row["day"]: row for row in sh_klines}
     sz_map = {row["day"]: row for row in sz_klines}
 
-    # 避开 SZ.159934 于 2025-09-19 的历史份额合并事件，避免回测触发未支持权益拦截
-    common_days = sorted(
-        d for d in (set(sh_map) & set(sz_map))
-        if d > "2025-09-19"
-    )
+    # 避开 SZ.159934 于 2025-09-19 的历史份额合并事件；使用独立日历或双标的并集以保留单标的缺失日
+    if calendar is not None:
+        all_days = sorted({d for d in calendar if d > "2025-09-19"})
+    else:
+        all_days = sorted(d for d in (set(sh_map) | set(sz_map)) if d > "2025-09-19")
     today_iso = current_now.date().isoformat()
-    if common_days and common_days[-1] == today_iso and current_now.time() < wall_time(15, 5):
-        common_days = common_days[:-1]
+    # 当日收盘固定于 17:00 可用；同步时刻早于 17:00 时不将未来可观测收盘写入快照
+    if all_days and all_days[-1] == today_iso and current_now.time() < wall_time(17, 0):
+        all_days = all_days[:-1]
 
-    if len(common_days) < 2:
-        raise PublicMarketError("共同有效历史交易日不足 2 个，无法生成可用研究快照")
+    if len(all_days) < 2:
+        raise PublicMarketError("有效历史交易日不足 2 个，无法生成可用研究快照")
 
-    selected_days = common_days[-days:]
+    selected_days = all_days[-days:]
 
     minute_bars_by_sym: dict[str, dict[str, list[dict]]] = {"SH.510300": {}, "SZ.159934": {}}
     if include_minutes:
@@ -369,9 +396,76 @@ def sync_public_snapshot(
             except PublicMarketError:
                 minute_bars_by_sym[sym] = {}
 
+    explicit_events = cash_events_by_symbol is not None
+    raw_dividends: dict[str, list[dict]] = {}
+    for sym in ("SH.510300", "SZ.159934"):
+        if explicit_events:
+            entries = cash_events_by_symbol.get(sym, [])
+        else:
+            entries = fetch_cash_events(sym)
+        deduped: dict[str, dict] = {}
+        for ev in entries:
+            deduped[str(ev["id"])] = dict(ev)
+        raw_dividends[sym] = list(deduped.values())
+
+    # 过滤掉与行情复权序列完全无除权对应的内置默认分红（如纯合成测试数据）
+    active_dividends: dict[str, list[dict]] = {"SH.510300": [], "SZ.159934": []}
+    for sym, day_map in (("SH.510300", sh_map), ("SZ.159934", sz_map)):
+        ordered_sym_days = sorted(day_map)
+        prev_for_sym = {
+            ordered_sym_days[i]: ordered_sym_days[i - 1]
+            for i in range(1, len(ordered_sym_days))
+        }
+        for ev in raw_dividends[sym]:
+            ex_day = ev.get("ex_day")
+            if (not explicit_events and ev.get("builtin") and ex_day in day_map and ex_day in prev_for_sym):
+                cur_row = day_map[ex_day]
+                prv_row = day_map[prev_for_sym[ex_day]]
+                u_ratio = Decimal(str(cur_row["close"])) / Decimal(str(prv_row["close"]))
+                q_ratio = Decimal(str(cur_row["adjusted_close"])) / Decimal(str(prv_row["adjusted_close"]))
+                if abs(u_ratio / q_ratio - 1) <= Decimal("0.001"):
+                    continue
+            active_dividends[sym].append(ev)
+
+    ex_div_by_sym_day: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
+    events_by_day: dict[str, list[dict]] = defaultdict(list)
+    for sym, events in active_dividends.items():
+        for ev in events:
+            per_share = Decimal(str(ev["per_share"]))
+            ex_day = ev["ex_day"]
+            ex_div_by_sym_day[(sym, ex_day)] += per_share
+            stage_specs = (
+                ("registered", ev.get("registered_day"), "15:30:00"),
+                ("receivable", ex_day, "09:00:00"),
+                ("paid", ev.get("paid_day"), "15:30:00"),
+            )
+            for stage, st_day, default_hms in stage_specs:
+                if not st_day:
+                    continue
+                eff_key = f"{stage}_effective"
+                eff_str = ev.get(eff_key) or f"{st_day}T{default_hms}+08:00"
+                eff_dt = datetime.fromisoformat(eff_str)
+                if eff_dt <= current_now:
+                    events_by_day[st_day].append({
+                        "id": str(ev["id"]),
+                        "security": sym,
+                        "stage": stage,
+                        "per_share": str(per_share),
+                        "effective": eff_str,
+                        "verified": True,
+                        "source": ev.get("source") or PUBLIC_SOURCE_LABEL,
+                    })
+
     tick = Decimal("0.001")
     sessions = []
-    for idx, day_str in enumerate(selected_days):
+    unsupported_actions: set[str] = set()
+    last_row_by_sym: dict[str, dict] = {}
+    for sym, day_map in (("SH.510300", sh_map), ("SZ.159934", sz_map)):
+        prior_days = [d for d in sorted(day_map) if d < selected_days[0]]
+        if prior_days:
+            last_row_by_sym[sym] = day_map[prior_days[-1]]
+
+    for day_str in selected_days:
         day_obj = date.fromisoformat(day_str)
         valid_starts = {
             slot
@@ -380,40 +474,54 @@ def sync_public_snapshot(
         }
         market_entry = {}
         for sym, day_map in (("SH.510300", sh_map), ("SZ.159934", sz_map)):
-            row = day_map[day_str]
-            prev_row = day_map[selected_days[idx - 1]] if idx > 0 else row
-            ref = price_tick(Decimal(str(prev_row["close"])), tick, False)
+            row = day_map.get(day_str)
+            if row is None:
+                continue
+            prev_row = last_row_by_sym.get(sym)
+            ex_div = ex_div_by_sym_day.get((sym, day_str), Decimal("0"))
+            if prev_row is not None:
+                prev_cl = Decimal(str(prev_row["close"]))
+                prev_adj = Decimal(str(prev_row["adjusted_close"]))
+                cur_cl = Decimal(str(row["close"]))
+                cur_adj = Decimal(str(row["adjusted_close"]))
+                if prev_cl > 0 and prev_adj > 0 and cur_adj > 0:
+                    unadj_ratio = (cur_cl + ex_div) / prev_cl
+                    qfq_ratio = cur_adj / prev_adj
+                    if abs(unadj_ratio / qfq_ratio - 1) > Decimal("0.003"):
+                        unsupported_actions.add(day_str)
+                ref = price_tick(max(tick, prev_cl - ex_div), tick, False)
+            else:
+                ref = price_tick(Decimal(str(row["close"])), tick, False)
+
             op = price_tick(Decimal(str(row["open"])), tick, False)
             cl = price_tick(Decimal(str(row["close"])), tick, False)
-            hi = price_tick(Decimal(str(row["high"])), tick, True)
-            lo = price_tick(Decimal(str(row["low"])), tick, False)
             adj = Decimal(str(row["adjusted_close"]))
 
-            lo = min(lo, op, cl)
-            hi = max(hi, op, cl)
-            calc_lower = price_tick(ref * Decimal("0.90"), tick, False)
-            calc_upper = price_tick(ref * Decimal("1.10"), tick, True)
-            lower = min(calc_lower, lo, ref)
-            upper = max(calc_upper, hi, ref)
+            # 盘前涨跌停价限严格仅由盘前参考价计算，不得混入当日事后高低价或分钟极值
+            lower = price_tick(ref * Decimal("0.90"), tick, False)
+            upper = price_tick(ref * Decimal("1.10"), tick, True)
+
+            open_avail_dt = datetime.combine(day_obj, wall_time(9, 25), SHANGHAI)
+            close_avail_dt = datetime.combine(day_obj, wall_time(17, 0), SHANGHAI)
 
             eligible_minutes = []
             for m_row in minute_bars_by_sym[sym].get(day_str, []):
                 try:
                     end_dt = datetime.strptime(m_row["day"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=SHANGHAI)
                     start_dt = end_dt - FIVE_MINUTES
-                    if start_dt not in valid_starts:
+                    avail_dt = end_dt + timedelta(seconds=5)
+                    if start_dt not in valid_starts or avail_dt > current_now:
                         continue
                     m_lo = price_tick(Decimal(str(m_row["low"])), tick, False)
                     m_hi = price_tick(Decimal(str(m_row["high"])), tick, True)
                     m_cl = price_tick(Decimal(str(m_row["close"])), tick, False)
                     m_vol = int(float(m_row["volume"]))
-                    if m_vol <= 0 or not (Decimal("0") < m_lo <= m_cl <= m_hi):
+                    if m_vol <= 0 or not (lower <= m_lo <= m_cl <= m_hi <= upper):
                         continue
-                    lower = min(lower, m_lo)
-                    upper = max(upper, m_hi)
                     eligible_minutes.append({
                         "end": end_dt.isoformat(),
-                        "available": (end_dt + timedelta(seconds=5)).isoformat(),
+                        "available": avail_dt.isoformat(),
+                        "available_inferred": True,
                         "low": _fmt_price(m_lo),
                         "high": _fmt_price(m_hi),
                         "close": _fmt_price(m_cl),
@@ -433,22 +541,27 @@ def sync_public_snapshot(
                 "upper": _fmt_price(upper),
                 "close": _fmt_price(cl),
                 "adjusted": str(adj),
-                "verified": True,
-                "open_verified": True,
-                "open_available": f"{day_str}T09:25:00+08:00",
+                "verified": close_avail_dt <= current_now,
+                "open_verified": open_avail_dt <= current_now,
+                "open_available": open_avail_dt.isoformat(),
                 "tradable": True,
-                "available": f"{day_str}T17:00:00+08:00",
+                "available": close_avail_dt.isoformat(),
             }
             if eligible_minutes:
                 item["reference_verified"] = True
                 item["minutes"] = eligible_minutes
             market_entry[sym] = item
+            last_row_by_sym[sym] = row
 
+        session_verified = all(
+            sym in market_entry and market_entry[sym].get("verified") is True
+            for sym in ("SH.510300", "SZ.159934")
+        )
         sessions.append({
             "day": day_str,
-            "verified": True,
+            "verified": session_verified,
             "market": market_entry,
-            "cash_events": [],
+            "cash_events": events_by_day.get(day_str, []),
         })
 
     rule_start = selected_days[0]
@@ -485,7 +598,7 @@ def sync_public_snapshot(
                 "min_fee": 500,
             }],
         },
-        "unsupported_actions": [],
+        "unsupported_actions": sorted(unsupported_actions),
         "sessions": sessions,
     }
 

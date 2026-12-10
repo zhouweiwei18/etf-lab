@@ -130,14 +130,15 @@ class MarketAITests(unittest.TestCase):
             # 包含 2025-09-19 以验证被自动过滤避开
             first_day_after = next(row["day"] for row in klines if row["day"] > "2025-09-19")
             sample_day = klines[-2]["day"]
+            sample_close = klines[-2]["close"]
             sina_5m = {
                 sample_day: [
                     {
                         "day": f"{sample_day} 10:05:00",
-                        "open": "4.000",
-                        "high": "4.050",
-                        "low": "3.990",
-                        "close": "4.020",
+                        "open": f"{sample_close:.3f}",
+                        "high": f"{sample_close * 1.01:.3f}",
+                        "low": f"{sample_close * 0.99:.3f}",
+                        "close": f"{sample_close:.3f}",
                         "volume": "50000",
                     }
                 ]
@@ -167,6 +168,86 @@ class MarketAITests(unittest.TestCase):
                 date.fromisoformat(info["sessions"][-1]),
             )
             self.assertIsNotNone(study_res["strategy"]["cumulative_return"])
+
+    def test_public_market_rejects_missing_qfq_and_sync_fixes_limits_dividends_and_missing_days(self):
+        # #07: 前复权缺失时不得静默退化为原始价格
+        unadj_only = json.dumps({"data": {"sh510300": {"day": [
+            ["2026-01-16", "10.000", "10.000", "10.050", "9.950", "100000"],
+        ]}}})
+        empty_qfq = json.dumps({"data": {"sh510300": {"day": [
+            ["2026-01-16", "10.000", "10.000", "10.050", "9.950", "100000"],
+        ], "qfqday": []}}})
+
+        def fake_missing_qfq(url, *, encoding="utf-8", timeout=8.0):
+            return empty_qfq if url.endswith(",qfq") else unadj_only
+
+        from etflab.public_market import PublicMarketError
+        with patch("etflab.public_market._http_get", side_effect=fake_missing_qfq):
+            with self.assertRaises(PublicMarketError):
+                fetch_daily_klines("SH.510300", count=5, bypass_cache=True)
+
+        # #01, #02, #06, #08: 分红事件、盘前价限不混入事后极值、单标缺失不抹日历、分钟推定来源标记
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snaps_dir = root / "snapshots"
+            sh_days = [
+                {"day": "2026-01-15", "open": 10.0, "close": 10.0, "high": 10.05, "low": 9.95,
+                 "adjusted_open": 9.877, "adjusted_close": 9.877, "adjusted_high": 9.926, "adjusted_low": 9.828, "volume": 1000},
+                {"day": "2026-01-16", "open": 10.0, "close": 10.0, "high": 10.05, "low": 9.95,
+                 "adjusted_open": 9.877, "adjusted_close": 9.877, "adjusted_high": 9.926, "adjusted_low": 9.828, "volume": 1000},
+                # 除息日：分红 0.123，原始收盘从 10.000 降至 9.877，前复权保持 9.877
+                {"day": "2026-01-19", "open": 9.877, "close": 9.877, "high": 12.500, "low": 9.800,
+                 "adjusted_open": 9.877, "adjusted_close": 9.877, "adjusted_high": 12.500, "adjusted_low": 9.800, "volume": 1000},
+                {"day": "2026-01-27", "open": 9.900, "close": 9.950, "high": 9.980, "low": 9.880,
+                 "adjusted_open": 9.900, "adjusted_close": 9.950, "adjusted_high": 9.980, "adjusted_low": 9.880, "volume": 1000},
+            ]
+            # SZ.159934 故意缺少 2026-01-19 行情，且自身无分红除权，验证 #06 不抹掉 SH.510300 当天记录
+            sz_days = [
+                {**row, "adjusted_open": row["open"], "adjusted_close": row["close"],
+                 "adjusted_high": row["high"], "adjusted_low": row["low"]}
+                for row in sh_days if row["day"] != "2026-01-19"
+            ]
+
+            def fake_klines(sym, *, count=360, bypass_cache=False):
+                return sh_days if sym == "SH.510300" else sz_days
+
+            sina_5m = {
+                "2026-01-19": [
+                    {"day": "2026-01-19 10:05:00", "open": "9.877", "high": "9.920", "low": "9.850", "close": "9.900", "volume": "2000"}
+                ]
+            }
+            with patch("etflab.public_market.fetch_daily_klines", side_effect=fake_klines), \
+                 patch("etflab.public_market.fetch_sina_5m", return_value=sina_5m):
+                # 15:30 同步时，2026-01-27 的 17:00 盘后记录尚未可用，不应写入快照 (#02)
+                info_midday = sync_public_snapshot(
+                    snaps_dir, days=10, include_minutes=True,
+                    now=datetime(2026, 1, 27, 15, 30, tzinfo=SHANGHAI),
+                )
+                self.assertEqual(info_midday["last_day"], "2026-01-19")
+
+                # 收盘后 17:30 同步完整快照
+                info = sync_public_snapshot(
+                    snaps_dir, days=10, include_minutes=True,
+                    now=datetime(2026, 1, 27, 17, 30, tzinfo=SHANGHAI),
+                )
+            snap = json.loads((snaps_dir / info["filename"]).read_text())
+            by_day = {s["day"]: s for s in snap["sessions"]}
+            # #06: 2026-01-19 仍在日历中，SH.510300 存在而 SZ.159934 缺失，session.verified 为 False
+            self.assertIn("2026-01-19", by_day)
+            self.assertFalse(by_day["2026-01-19"]["verified"])
+            self.assertIn("SH.510300", by_day["2026-01-19"]["market"])
+            self.assertNotIn("SZ.159934", by_day["2026-01-19"]["market"])
+            # #02: 尽管当日最高价为 12.500，盘前涨停价限仅基于除息参考价 9.877 计算（round_ceil(9.877*1.1) = 10.865）
+            ex_row = by_day["2026-01-19"]["market"]["SH.510300"]
+            self.assertEqual(ex_row["reference"], "9.877")
+            self.assertEqual(ex_row["upper"], "10.865")
+            # #08: 推定分钟到达时间显式标记 available_inferred=True
+            self.assertTrue(ex_row["minutes"][0]["available_inferred"])
+            # #01: 自动导入 510300-20260112 三阶段现金分红事件且无未解释跳空
+            self.assertEqual(snap["unsupported_actions"], [])
+            self.assertEqual(by_day["2026-01-16"]["cash_events"][0]["stage"], "registered")
+            self.assertEqual(by_day["2026-01-19"]["cash_events"][0]["stage"], "receivable")
+            self.assertEqual(by_day["2026-01-27"]["cash_events"][0]["stage"], "paid")
 
     def test_quant_predictor_no_lookahead_and_backfill(self):
         klines = _synthetic_klines(count=180)
@@ -338,3 +419,65 @@ class MarketAITests(unittest.TestCase):
                 st, f_res = asyncio.run(api_request(app, "/api/v1/ai/forecasts?symbol=SH.510300"))
                 self.assertEqual(st, 200)
                 self.assertEqual(f_res["stats"]["total"], 2)
+
+                # #16: 空 JSON 诊断对象不得默认评级为“良好”
+                empty_diag_resp = FakeResp({})
+                with patch("urllib.request.urlopen", return_value=empty_diag_resp):
+                    st, empty_diag = asyncio.run(api_request(
+                        app, "/api/v1/ai/diagnose-study/1", "POST", {},
+                        extra_headers={"X-LLM-API-Key": secret_key},
+                    ))
+                self.assertEqual(st, 200)
+                self.assertEqual(empty_diag["diagnosis"]["rating"], "无法评级")
+
+    def test_forecast_backfill_uses_adjusted_returns_and_intraday_updates_before_close(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(Path(tmp) / "online.db")
+            ledger.initialize()
+            # #14: 除息样本原始收益为 -1.10%，复权收益为 +0.1316%，看涨预测应按复权收益判为命中
+            klines = _synthetic_klines(count=130, start_day=date(2026, 1, 5))
+            base_idx = 120
+            target_idx = 125
+            base_day = klines[base_idx]["day"]
+            target_day = klines[target_idx]["day"]
+            klines[base_idx]["close"] = 10.000
+            klines[base_idx]["adjusted_close"] = 10.000
+            klines[target_idx]["close"] = 9.890         # 原始 -1.10%
+            klines[target_idx]["adjusted_close"] = 10.0132  # 复权 +0.132%
+
+            forecast = {
+                "symbol": "SH.510300",
+                "base_day": base_day,
+                "base_price": 10.000,
+                "base_adjusted_price": 10.000,
+                "horizon_days": 5,
+                "direction": "bullish",
+                "up_probability": 0.65,
+                "expected_return": 0.01,
+                "composite_score": 65,
+                "oos_accuracy": 0.6,
+                "factors": [],
+                "summary": "测试复权口径",
+            }
+            base_dt_open = datetime.combine(date.fromisoformat(base_day), datetime.min.time(), SHANGHAI).replace(hour=10, minute=30)
+            fid = record_quant_forecast_if_needed(ledger, forecast, now=base_dt_open)
+
+            # #15: 盘中二次更新应刷新基价，而不是锁死首次盘中价
+            forecast_updated = {**forecast, "base_price": 9.896, "base_adjusted_price": 9.896}
+            fid2 = record_quant_forecast_if_needed(ledger, forecast_updated, now=base_dt_open + timedelta(minutes=15))
+            self.assertEqual(fid, fid2)
+            saved = ledger.rows("SELECT base_price, is_intraday FROM ai_forecast WHERE id=?", (fid,))[0]
+            self.assertAlmostEqual(saved["base_price"], 9.896)
+            self.assertEqual(saved["is_intraday"], 1)
+
+            # 恢复 base_adjusted_price=10.000 后测试未收盘不结算，收盘后按复权口径命中
+            with ledger.transaction() as db:
+                db.execute("UPDATE ai_forecast SET base_adjusted_price=10.0 WHERE id=?", (fid,))
+            target_d = date.fromisoformat(target_day)
+            before_close = datetime.combine(target_d, datetime.min.time(), SHANGHAI).replace(hour=14, minute=30)
+            after_close = datetime.combine(target_d, datetime.min.time(), SHANGHAI).replace(hour=15, minute=10)
+            self.assertEqual(backfill_forecasts(ledger, "SH.510300", klines[:target_idx + 1], now=before_close), 0)
+            self.assertEqual(backfill_forecasts(ledger, "SH.510300", klines[:target_idx + 1], now=after_close), 1)
+            evaluated = ledger.rows("SELECT hit, actual_return FROM ai_forecast WHERE id=?", (fid,))[0]
+            self.assertEqual(evaluated["hit"], 1)
+            self.assertGreater(evaluated["actual_return"], 0)

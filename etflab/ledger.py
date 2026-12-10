@@ -39,8 +39,38 @@ class Ledger:
             db.execute("PRAGMA journal_mode=WAL")
             schema = Path(__file__).with_name("schema.sql").read_text()
             db.executescript("BEGIN IMMEDIATE;\n" + schema + "\nCOMMIT;")
+            self._migrate(db)
         finally:
             db.close()
+
+    @staticmethod
+    def _migrate(db):
+        def ensure_columns(table: str, specs: dict[str, str]):
+            existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            for col, col_type in specs.items():
+                if col not in existing:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_type}")
+
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            ensure_columns("study_job", {
+                "snapshot_sha256": "TEXT",
+                "client_request_id": "TEXT",
+                "request_fingerprint": "TEXT",
+            })
+            db.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_study_job_client_req "
+                "ON study_job(client_request_id) WHERE client_request_id IS NOT NULL"
+            )
+            ensure_columns("ai_forecast", {
+                "base_adjusted_price": "REAL",
+                "is_intraday": "INTEGER NOT NULL DEFAULT 0",
+                "updated_at": "TEXT",
+            })
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
 
     @contextmanager
     def transaction(self):
@@ -397,6 +427,22 @@ class Ledger:
         for row in rows:
             yield {"项目": "Bar 消费进度", "证券": row["security"], "Bar": row["start"],
                    "修订": row["revision"], "账本": row["used"], "应有": row["filled"]}
+
+    def register_dividend_as_of(self, account, event, security, per_share, reg_day):
+        """按登记日历史持仓补记权益登记（用于跳过登记日调度后的幂等恢复）。"""
+        with self.transaction() as db:
+            row = db.execute("SELECT * FROM entitlement WHERE account=? AND event=?",
+                             (account, event)).fetchone()
+            if row:
+                return
+            qty = db.execute("""
+                SELECT COALESCE(SUM(CASE WHEN o.side='buy' THEN f.qty ELSE -f.qty END), 0)
+                FROM fill f JOIN orders o ON o.id=f.order_id
+                WHERE o.account=? AND o.security=? AND o.day<=?
+            """, (account, security, str(reg_day))).fetchone()[0]
+            qty = max(0, int(qty))
+            db.execute("INSERT INTO entitlement VALUES(?,?,?,?,?,?)",
+                       (account, event, security, qty, cents(per_share * qty), "registered"))
 
     def dividend(self, account, event, security, stage, per_share):
         with self.transaction() as db:

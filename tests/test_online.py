@@ -205,3 +205,110 @@ class OnlineTest(unittest.TestCase):
                              [{"qty": 100, "security": SH, "state": "filled"}])
             self.assertEqual(ledger.rows("SELECT qty,fee FROM fill"), [{"qty": 100, "fee": 500}])
             self.assertFalse(ledger.rows("SELECT * FROM online_benchmark"))
+
+    def test_online_benchmark_enters_without_strategy_signal(self):
+        days = [date(2026, 12, n) for n in (7, 8, 9, 10, 11, 14)]
+        day, next_day = days[3], days[4]
+
+        def at(d, h, m=0, s=0):
+            return datetime.combine(d, time(h, m, s), SHANGHAI)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            enqueue(ledger, "trend-acct", "create", {"strategy": "trend", "cash": 1_000_000})
+            apply_commands(ledger)
+            rules = {
+                symbol: [{"verified": True, "source": SOURCE, "version": "fixture",
+                          "start": str(days[0]), "end": str(days[-1]), "same_day_sell": symbol == SZ,
+                          "lot": 100, "tick": "0.001", "fee_bps": 3, "min_fee": 500}]
+                for symbol in SUPPORTED
+            }
+            refs = {
+                symbol: {"verified": True, "source": SOURCE, "available": at(day, 9, 0).isoformat(),
+                         "active": True, "reference": "10", "lower": "9", "upper": "11"}
+                for symbol in SUPPORTED
+            }
+            refs_next = {
+                symbol: {"verified": True, "source": SOURCE, "available": at(next_day, 9, 0).isoformat(),
+                         "active": True, "reference": "10", "lower": "9", "upper": "11"}
+                for symbol in SUPPORTED
+            }
+            fixture = {
+                "source": SOURCE, "calendar_source": "测试日历", "calendar": [str(d) for d in days],
+                "admission_sessions": [str(d) for d in days[:3]],
+                "admission": [quote(sym, st) for sym in SUPPORTED for d in days[:3] for st in expected_starts(d)],
+                "rules": rules,
+                "days": {
+                    str(day): {"references": refs, "minutes": []},
+                    str(next_day): {"references": refs_next, "minutes": [quote(SH, at(next_day, 10, 5))]},
+                },
+            }
+            (root / "online-feed.json").write_text(json.dumps(fixture))
+            # 第一天策略无信号且缺少分钟行情导致基准委托过期；第二天无策略信号时基准仍重试并成功建仓
+            process_day(root, ledger, at(day, 9, 59, 30))
+            ledger.expire(at(day, 10, 30))
+            process_day(root, ledger, at(next_day, 9, 59, 30))
+            process_day(root, ledger, at(next_day, 10, 10, 6))
+            bm = ledger.rows("SELECT benchmark FROM online_benchmark WHERE account='trend-acct'")[0]["benchmark"]
+            self.assertEqual(ledger.rows("SELECT SUM(qty) AS qty FROM lot WHERE account=?", (bm,)), [{"qty": 400}])
+
+    def test_skipped_registration_recovers_dividend_and_rejects_negative_fee_rule(self):
+        days = [date(2026, 12, n) for n in (3, 4, 7, 8, 9, 10, 11, 14)]
+        buy, record, ex, paid = days[3:7]
+
+        def at(d, h, m=0):
+            return datetime.combine(d, time(h, m), SHANGHAI)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            enqueue(ledger, "acct", "create", {"strategy": "monthly", "cash": 10_000_000})
+            apply_commands(ledger)
+            rule = Rule(SH, "fixture", days[0], days[-1], SOURCE, False)
+            ledger.submit("acct", "sig-buy", SH, "buy", 100, Decimal("10.1"),
+                          at(buy, 9, 29), at(buy, 9, 30), at(buy, 9, 35), rule)
+            ledger.process_open("acct", SH, Decimal("10"), Decimal("9"), Decimal("11"),
+                                True, False, at(buy, 9, 30), "fixture", rule)
+            manifest = {
+                "source": SOURCE, "calendar_source": "测试", "calendar": [str(d) for d in days],
+                "listed": {s: "2012-05-28" for s in SUPPORTED},
+                "admission_sessions": [str(d) for d in days[:3]],
+                "admission": [quote(s, st) for d in days[:3] for s in SUPPORTED for st in expected_starts(d)],
+                "rules": {
+                    s: [{"verified": True, "source": SOURCE, "version": "fixture",
+                         "start": str(days[0]), "end": str(days[-1]), "same_day_sell": False,
+                         "lot": 100, "tick": "0.001", "fee_bps": 3, "min_fee": 500}]
+                    for s in SUPPORTED
+                },
+                "days": {},
+            }
+            for d, stage in ((record, "registered"), (ex, "receivable"), (paid, "paid")):
+                ev = {"id": "div-rec", "security": SH, "stage": stage, "verified": True,
+                      "per_share": "0.12", "effective": at(d, 15, 30).isoformat()}
+                row = {"verified": True, "close": "10", "adjusted": "10", "available": at(d, 15, 30).isoformat()}
+                manifest["days"][str(d)] = {"equity_verified": True, "version": "fixture",
+                                            "daily": {s: row for s in SUPPORTED}, "cash_events": [ev]}
+            (root / "online-feed.json").write_text(json.dumps(manifest))
+
+            # #09: 跳过登记日 record，直接在除息日 ex 和发放日 paid 运行调度，应按历史持仓补记并只入账一次
+            process_day(root, ledger, at(ex, 16))
+            self.assertEqual(ledger.rows("SELECT qty,amount,stage FROM entitlement WHERE account='acct'"),
+                             [{"qty": 100, "amount": 1200, "stage": "receivable"}])
+            process_day(root, ledger, at(paid, 16))
+            process_day(root, ledger, at(paid, 16))
+            self.assertEqual(ledger.rows("SELECT amount FROM cashflow WHERE account='acct' AND event='dividend:div-rec'"),
+                             [{"amount": 1200}])
+
+            # #11: 负数佣金规则在接入阶段即被拒绝并记录 market/invalid，不得触发未捕获 IntegrityError
+            manifest["rules"][SH][0]["fee_bps"] = -5
+            (root / "online-feed.json").write_text(json.dumps(manifest))
+            process_day(root, ledger, at(days[-1], 10))
+            invalid_ops = ledger.rows(
+                "SELECT result FROM operation WHERE kind='market' AND instance='online' AND day=? AND slot='invalid'",
+                (str(days[-1]),),
+            )
+            self.assertEqual(len(invalid_ops), 1)
+            self.assertIn("ValueError", invalid_ops[0]["result"])

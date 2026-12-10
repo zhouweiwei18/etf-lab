@@ -53,6 +53,8 @@ struct EngineHealth: Codable, Hashable {
     let ledgerInitialized: Bool
     let schedulerHeartbeat: String?
     let heartbeatAgeSeconds: Double?
+    var schedulerAlive: Bool? = nil
+    var schedulerError: String? = nil
     let admissionStatus: String
     let reconcileIssueCount: Int
     let queuedStudiesCount: Int
@@ -63,6 +65,8 @@ struct EngineHealth: Codable, Hashable {
         case ledgerInitialized = "ledger_initialized"
         case schedulerHeartbeat = "scheduler_heartbeat"
         case heartbeatAgeSeconds = "heartbeat_age_seconds"
+        case schedulerAlive = "scheduler_alive"
+        case schedulerError = "scheduler_error"
         case admissionStatus = "admission_status"
         case reconcileIssueCount = "reconcile_issue_count"
         case queuedStudiesCount = "queued_studies_count"
@@ -141,6 +145,7 @@ struct StudySummaryRow: Codable, Hashable, Identifiable {
     let maxDrawdown: Double?
     let sharpe: Double?
     let missingDaysCount: Int
+    var lastFinalDate: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, snapshot, mode, strategy, first, last, state, error, sharpe
@@ -151,6 +156,7 @@ struct StudySummaryRow: Codable, Hashable, Identifiable {
         case excessReturn = "excess_return"
         case maxDrawdown = "max_drawdown"
         case missingDaysCount = "missing_days_count"
+        case lastFinalDate = "last_final_date"
     }
 }
 

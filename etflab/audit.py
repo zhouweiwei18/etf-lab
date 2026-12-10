@@ -78,7 +78,7 @@ def audit_online(root, sessions, accounts, raw_files, *, stable=False, launch_se
             SELECT slot,result FROM operation WHERE kind='heartbeat' AND instance='scheduler'
                 AND day=? AND slot IN ('buy','sell')
         """, (str(day),))}
-        if not any(side in heartbeats and start <= heartbeats[side] <= end + BAR_DEADLINE
+        if not all(side in heartbeats and start <= heartbeats[side] <= end + BAR_DEADLINE
                    for side, start, end in trade_windows(day)):
             missing_heartbeat.append(str(day))
         references = _reference(feed.get("days", {}).get(str(day), {}).get("references", {}), day)
@@ -120,7 +120,7 @@ def audit_online(root, sessions, accounts, raw_files, *, stable=False, launch_se
                    "missing_daily_reconcile": missing_reconcile, "unexpected_window_coverage": unexpected_windows})
     if (stable or total_fills) and not (missing_reconcile or unexpected_windows or invalid_fills
                                      or missing_heartbeat or missing_raw_days) and (
-        not stable or report["market"]["status"] == "pass"
+        report["market"]["status"] == "pass"
     ):
         report["status"] = "pass"
     return report

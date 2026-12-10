@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -417,6 +417,8 @@ class APITests(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                     data = json.loads(resp.read().decode("utf-8"))
                     self.assertEqual(data["status"], "running")
+                    self.assertTrue(data["scheduler_alive"])
+                    self.assertIsNone(data["scheduler_error"])
             finally:
                 proc.terminate()
                 proc.wait(timeout=8)
@@ -427,3 +429,132 @@ class APITests(unittest.TestCase):
                 if proc.stderr:
                     proc.stderr.close()
             self.assertIn(proc.returncode, (0, -15))
+
+    def test_health_reports_degraded_when_scheduler_thread_dies_and_emits_fill_events(self):
+        from threading import Thread
+        from etflab.__main__ import _emit_state_changes, _snapshot_event_state
+        from etflab.domain import Rule
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            ledger.create_account("acct", 1_000_000)
+
+            # #11: 调度线程崩溃退出后，/api/v1/health 必须报告 degraded 与错误信息
+            dead_thread = Thread(target=lambda: None)
+            dead_thread.start()
+            dead_thread.join(timeout=2)
+            bus = EventBus()
+            app = create_api_app(
+                root, token="test-secret-token-123456", bus=bus,
+                scheduler_thread=dead_thread,
+                scheduler_error=[RuntimeError("scheduler crashed")],
+            )
+            status, health = asyncio.run(api_request(app, "/api/v1/health"))
+            self.assertEqual(status, 200)
+            self.assertEqual(health["status"], "degraded")
+            self.assertFalse(health["scheduler_alive"])
+            self.assertIn("scheduler crashed", health["scheduler_error"])
+
+            # #13: 模拟成交写入 fill 后，状态变化检查必须发布 accounts_updated 事件
+            published = []
+            prev = _snapshot_event_state(ledger)
+            day = date(2026, 12, 10)
+            rule = Rule("SH.510300", "r1", day, day, "合成", False)
+            t = datetime(2026, 12, 10, 9, 30, tzinfo=SHANGHAI)
+            ledger.submit("acct", "s1", "SH.510300", "buy", 100, Decimal("10.1"), t - timedelta(seconds=1), t, t + timedelta(minutes=5), rule)
+            ledger.process_open("acct", "SH.510300", Decimal("10"), Decimal("9"), Decimal("11"), True, False, t, "r1", rule)
+            _emit_state_changes(ledger, prev, lambda evt, payload: published.append((evt, payload)))
+            self.assertTrue(any(evt == "accounts_updated" for evt, _ in published))
+
+    def test_snapshot_field_validation_concurrent_import_persistent_idempotency_and_last_final_date(self):
+        import hashlib
+        from concurrent.futures import ThreadPoolExecutor
+        from etflab.snapshots_service import import_snapshot_bytes, validate_and_inspect_snapshot
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            bus = EventBus()
+            app = create_api_app(root, token="test-secret-token-123456", bus=bus)
+
+            # #17: open_verified=True 但缺少 reference 字段的快照不得通过导入校验
+            bad_snap = sample_snapshot_payload()
+            del bad_snap["sessions"][0]["market"]["SH.510300"]["reference"]
+            st, err = asyncio.run(api_request(
+                app, "/api/v1/snapshots/import", "POST",
+                json.dumps(bad_snap).encode("utf-8"),
+                extra_headers={"X-Filename": "missing-ref.json"},
+            ))
+            self.assertEqual(st, 422)
+            self.assertIn("file", err["field_errors"])
+
+            # #18: 并发同名导入不同内容快照时，两份文件必须都原子保留且内容各自完整
+            snap_a = sample_snapshot_payload()
+            snap_b = sample_snapshot_payload()
+            snap_b["sessions"][0]["market"]["SH.510300"]["close"] = "10.25"
+            bytes_a = json.dumps(snap_a).encode("utf-8")
+            bytes_b = json.dumps(snap_b).encode("utf-8")
+            snaps_dir = root / "snapshots"
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f1 = pool.submit(import_snapshot_bytes, snaps_dir, "concurrent.json", bytes_a)
+                f2 = pool.submit(import_snapshot_bytes, snaps_dir, "concurrent.json", bytes_b)
+                r1, r2 = f1.result(), f2.result()
+            self.assertNotEqual(r1["filename"], r2["filename"])
+            saved_hashes = {
+                validate_and_inspect_snapshot(snaps_dir / r1["filename"])["sha256"],
+                validate_and_inspect_snapshot(snaps_dir / r2["filename"])["sha256"],
+            }
+            self.assertEqual(
+                saved_hashes,
+                {hashlib.sha256(bytes_a).hexdigest(), hashlib.sha256(bytes_b).hexdigest()},
+            )
+
+            # #19: 重建 API 应用后，相同 client_request_id + 同参数应去重，同 ID 异参数应拒绝
+            good_raw = json.dumps(sample_snapshot_payload()).encode("utf-8")
+            st, imp = asyncio.run(api_request(
+                app, "/api/v1/snapshots/import", "POST", good_raw,
+                extra_headers={"X-Filename": "persist.json"},
+            ))
+            self.assertEqual(st, 200)
+            req_body = {
+                "snapshot": imp["snapshot"]["filename"],
+                "mode": "daily",
+                "strategy": "monthly",
+                "first": "2026-05-06",
+                "last": "2026-05-07",
+                "capital_cents": 10_000_000,
+                "slippage_bps": 5,
+                "client_request_id": "durable-req-001",
+            }
+            st, first_job = asyncio.run(api_request(app, "/api/v1/studies", "POST", req_body))
+            self.assertEqual(st, 200)
+            self.assertFalse(first_job["deduplicated"])
+
+            # 模拟重启：全新创建 API 实例
+            restarted_app = create_api_app(root, token="test-secret-token-123456", bus=EventBus())
+            st, dup_job = asyncio.run(api_request(restarted_app, "/api/v1/studies", "POST", req_body))
+            self.assertEqual(st, 200)
+            self.assertTrue(dup_job["deduplicated"])
+            self.assertEqual(dup_job["job_id"], first_job["job_id"])
+
+            st, conflict = asyncio.run(api_request(
+                restarted_app, "/api/v1/studies", "POST", {**req_body, "strategy": "trend"}
+            ))
+            self.assertEqual(st, 422)
+            self.assertIn("client_request_id", conflict["field_errors"])
+
+            # #20: 存在缺失交易日时，首页 recent_studies 与列表返回 last_final_date 与 missing_days_count
+            partial_marks = [dict(day="2026-05-06", cash=10_000_000, holdings=0, receivable=0, final=1)]
+            partial_metrics = performance(partial_marks, ["2026-05-06", "2026-05-07"], 10_000_000, [], 0)
+            with ledger.transaction() as db:
+                db.execute(
+                    "UPDATE study_job SET state='done', result=? WHERE id=?",
+                    (json.dumps({"strategy": partial_metrics, "benchmark": partial_metrics}), first_job["job_id"]),
+                )
+            st, dash = asyncio.run(api_request(restarted_app, "/api/v1/dashboard"))
+            self.assertEqual(st, 200)
+            self.assertEqual(dash["recent_studies"][0]["last_final_date"], "2026-05-06")
+            self.assertEqual(dash["recent_studies"][0]["missing_days_count"], 1)

@@ -107,12 +107,23 @@ def scheduler_tick(ledger: Ledger, now: datetime, clock=None):
 
 
 def _daily_backup(ledger, day):
-    if ledger.rows("SELECT 1 FROM operation WHERE kind='backup' AND instance='scheduler' AND day=?",
-                   (str(day),)):
+    existing = ledger.rows(
+        "SELECT result FROM operation WHERE kind='backup' AND instance='scheduler' AND day=? AND slot='daily'",
+        (str(day),),
+    )
+    if existing and existing[0]["result"].startswith("备份校验完成"):
         return
     destination = ledger.path.parent / "backups" / f"online-{day}.db"
     try:
         destination.parent.mkdir(exist_ok=True)
+        if destination.is_file():
+            try:
+                existing_check = Ledger(destination)
+                if (existing_check.rows("PRAGMA integrity_check") != [{"integrity_check": "ok"}]
+                        or existing_check.rows("PRAGMA foreign_key_check")):
+                    destination.unlink(missing_ok=True)
+            except (OSError, sqlite3.Error):
+                destination.unlink(missing_ok=True)
         if not destination.is_file():
             ledger.backup(destination)
         check = Ledger(destination)
@@ -123,5 +134,7 @@ def _daily_backup(ledger, day):
     except (OSError, RuntimeError, sqlite3.Error) as exc:
         status = f"备份失败 · {type(exc).__name__}"
     with ledger.transaction() as db:
-        db.execute("INSERT OR IGNORE INTO operation VALUES('backup','scheduler',?,'daily',?)",
-                   (str(day), status))
+        db.execute("""
+            INSERT INTO operation VALUES('backup','scheduler',?,'daily',?)
+            ON CONFLICT(kind,instance,day,slot) DO UPDATE SET result=excluded.result
+        """, (str(day), status))

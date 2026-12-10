@@ -311,9 +311,15 @@ struct DashboardView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(Formatters.strategyName(job.strategy)) · \(Formatters.modeName(job.mode))")
                                     .font(.callout.weight(.medium))
-                                Text("\(job.snapshot) · \(job.first) 至 \(job.last)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                if job.state == "done" && (job.missingDaysCount > 0 || (job.lastFinalDate != nil && job.lastFinalDate != job.last)) {
+                                    Text("\(job.snapshot) · \(job.first) 至 \(job.last)（估值截至 \(job.lastFinalDate ?? "无") · 缺 \(job.missingDaysCount) 日）")
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                } else {
+                                    Text("\(job.snapshot) · \(job.first) 至 \(job.last)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             Spacer()
                             if job.state == "done" {

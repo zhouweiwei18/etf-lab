@@ -69,7 +69,8 @@ def _serve_engine(root: Path, ready: Path):
     try:
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
-            app = create_api_app(root, token=token, bus=bus, stopped=stopped)
+            app = create_api_app(root, token=token, bus=bus, stopped=stopped,
+                                 scheduler_thread=thread, scheduler_error=scheduler_error)
             config = uvicorn.Config(app, host="127.0.0.1", workers=1,
                                     log_level="info", timeout_graceful_shutdown=5)
             EngineServer(config).run(sockets=[listener])

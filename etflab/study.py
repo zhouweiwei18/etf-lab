@@ -92,13 +92,15 @@ def plan_side(ledger, account, signal_id, side, desired, quotes, rules,
 
 
 def trade_session(ledger, account, day, signal_id, decision, marks, previous_nav,
-                  today_quotes, rules, revision, slippage, minute_bars=None):
+                  today_quotes, rules, revision, slippage, minute_bars=None, on_window=None):
     desired = desired_positions(decision, marks, previous_nav, rules)
     opening = datetime.combine(day, time(9, 30), SHANGHAI)
     windows = trade_windows(day) if minute_bars is not None else (
         (side, opening, opening + timedelta(seconds=1)) for side in ("sell", "buy")
     )
     for side, now, end in windows:
+        if on_window is not None:
+            on_window(now)
         submitted = plan_side(ledger, account, signal_id, side, desired, today_quotes, rules,
                               now - timedelta(seconds=1), now, end, decision.budget)
         if minute_bars is None:
@@ -144,7 +146,10 @@ def _record_minute_coverage(summary, day, market, bars, quotes, rules, listed):
             continue
         item = summary[symbol]
         item["expected"] += len(slots)
-        item["inferred_input"] += sum("available" not in bar for bar in market.get(symbol, {}).get("minutes", ()))
+        item["inferred_input"] += sum(
+            ("available" not in bar) or bool(bar.get("available_inferred"))
+            for bar in market.get(symbol, {}).get("minutes", ())
+        )
         for slot in slots:
             if (symbol, slot) in qualified and symbol in quotes and quotes[symbol].active and symbol in rules:
                 item["qualified"] += 1
@@ -212,10 +217,21 @@ def run_study(snapshot: Path, database: Path, strategy: str, first: date, last: 
     previous_nav = initial
     pending = None
     last_weight = None
-    benchmark_started = False
+    benchmark_entry_day = None
     months = set()
     minute_coverage = {symbol: {"expected": 0, "qualified": 0, "inferred_input": 0,
                                 "missing_or_unusable": []} for symbol in sorted(listed)}
+
+    def _event_effective(event_day: date, event: dict) -> datetime:
+        if "effective" in event:
+            eff = datetime.fromisoformat(event["effective"])
+            if eff.utcoffset() is None:
+                raise ValueError("权益事件生效时间缺少时区")
+            return eff
+        if event["stage"] == "receivable":
+            return datetime.combine(event_day, time(9, 0), SHANGHAI)
+        return datetime.combine(event_day, time(15, 30), SHANGHAI)
+
     for index, (day, entry) in enumerate(zip(sessions, payload["sessions"])):
         if day > last:
             break
@@ -234,22 +250,34 @@ def run_study(snapshot: Path, database: Path, strategy: str, first: date, last: 
             if available <= close_time and row["verified"]:
                 prices[symbol] = Decimal(row["close"])
         if day >= first:
-            for event in entry.get("cash_events", []):
-                event_id, security, stage = event["id"], event["security"], event["stage"]
-                registered = registration_days.get(event_id)
-                if stage == "registered" or (registered is not None and registered < first):
-                    continue
-                for account in ("strategy", "benchmark"):
-                    key = (account, event_id)
-                    if key in no_entitlement:
+            day_cash_events = entry.get("cash_events", [])
+            applied_events: set[int] = set()
+
+            def _apply_due_cash_events(as_of: datetime):
+                for ev_idx, event in enumerate(day_cash_events):
+                    if ev_idx in applied_events:
                         continue
-                    if registered is None and stage in ("receivable", "paid") and not ledger.rows("""
-                        SELECT 1 FROM fill f JOIN orders o ON o.id=f.order_id
-                        WHERE o.account=? AND o.security=? AND o.side='buy' LIMIT 1
-                    """, (account, security)):
-                        no_entitlement.add(key)
+                    event_id, security, stage = event["id"], event["security"], event["stage"]
+                    registered = registration_days.get(event_id)
+                    if stage == "registered" or (registered is not None and registered < first):
                         continue
-                    ledger.dividend(account, event_id, security, stage, Decimal(event["per_share"]))
+                    eff = _event_effective(day, event)
+                    if eff > as_of:
+                        continue
+                    for account in ("strategy", "benchmark"):
+                        key = (account, event_id)
+                        if key in no_entitlement:
+                            continue
+                        if registered is None and stage in ("receivable", "paid") and not ledger.rows("""
+                            SELECT 1 FROM fill f JOIN orders o ON o.id=f.order_id
+                            WHERE o.account=? AND o.security=? AND o.side='buy' LIMIT 1
+                        """, (account, security)):
+                            no_entitlement.add(key)
+                            continue
+                        ledger.dividend(account, event_id, security, stage, Decimal(event["per_share"]))
+                    applied_events.add(ev_idx)
+
+            _apply_due_cash_events(datetime.combine(day, time(9, 30), SHANGHAI))
             rules = {}
             for symbol, versions in payload["rules"].items():
                 for item in versions:
@@ -262,18 +290,22 @@ def run_study(snapshot: Path, database: Path, strategy: str, first: date, last: 
             minute_bars = _minutes(day, market, version) if minute else None
             if minute_bars is not None:
                 _record_minute_coverage(minute_coverage, day, market, minute_bars, quotes, rules, listed)
+            if benchmark_entry_day is None and "SH.510300" in quotes and "SH.510300" in rules:
+                trade_session(ledger, "benchmark", day, f"benchmark:{day}", Decision({}, "同期买入持有", initial),
+                              previous_prices, initial, quotes, rules, version, slippage, minute_bars,
+                              on_window=_apply_due_cash_events)
+                if _positions(ledger, "benchmark").get("SH.510300", 0) > 0:
+                    benchmark_entry_day = str(day)
             if pending is not None:
                 signal_id, decision = pending
-                if not benchmark_started and "SH.510300" in quotes and "SH.510300" in rules:
-                    trade_session(ledger, "benchmark", day, signal_id, Decision({}, "同期买入持有", initial),
-                                  previous_prices, initial, quotes, rules, version, slippage, minute_bars)
-                    benchmark_started = True
                 trade_session(ledger, "strategy", day, signal_id, decision, previous_prices,
-                              previous_nav, quotes, rules, version, slippage, minute_bars)
+                              previous_nav, quotes, rules, version, slippage, minute_bars,
+                              on_window=_apply_due_cash_events)
                 if decision.budget is not None:
                     months.add((day.year, day.month))
                 last_weight = decision.weights.get("SH.510300")
-            for event in entry.get("cash_events", []):
+            _apply_due_cash_events(close_time)
+            for event in day_cash_events:
                 if event["stage"] == "registered":
                     for account in ("strategy", "benchmark"):
                         ledger.dividend(account, event["id"], event["security"], event["stage"], Decimal(event["per_share"]))
@@ -310,6 +342,9 @@ def run_study(snapshot: Path, database: Path, strategy: str, first: date, last: 
         accepted = ledger.rows("SELECT COALESCE(SUM(qty),0) qty FROM orders WHERE account=? AND state!='rejected'",
                                (account,))[0]["qty"]
         result[account] = performance(marks, reporting_sessions, initial, fills, accepted)
+        if account == "benchmark":
+            result[account]["entry_day"] = benchmark_entry_day
+            result[account]["invested_ratio"] = round(sum(entry["gross"] for entry in fills) / initial, 6) if initial and fills else 0.0
     strategy_return = result["strategy"]["cumulative_return"]
     benchmark_return = result["benchmark"]["cumulative_return"]
     result["excess_return"] = strategy_return - benchmark_return if (

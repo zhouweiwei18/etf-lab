@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from .domain import SHANGHAI, SUPPORTED
-from .online import _datetime, _observations, _reference, capture_rows
+from .online import _datetime, _observations, _reference, bar_matches_reference, capture_rows
 
 
 def freeze(root: Path, destination: Path, first: date, last: date, cutoff: datetime):
@@ -47,7 +47,8 @@ def freeze(root: Path, destination: Path, first: date, last: date, cutoff: datet
             if row["security"] not in references or row["security"] not in market or row["source"] != payload["source"]:
                 continue
             item = next(_observations([row]))
-            if item.bar.available <= cutoff and item.eligible():
+            ref = references.get(row["security"])
+            if item.bar.available <= cutoff and item.eligible() and bar_matches_reference(item.bar, ref):
                 market[row["security"]].setdefault("minutes", []).append({
                     key: row[key] for key in ("end", "available", "low", "high", "close", "volume",
                                               "status_known", "complete", "halted", "revision")

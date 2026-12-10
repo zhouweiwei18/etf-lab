@@ -48,6 +48,15 @@ class Rule:
     fee_bps: int = 3
     min_fee: int = 500
 
+    def __post_init__(self):
+        if (not self.security or not self.version or not self.source
+                or self.start > self.end
+                or type(self.lot) is not int or self.lot <= 0
+                or not self.tick.is_finite() or self.tick <= 0
+                or type(self.fee_bps) is not int or self.fee_bps < 0
+                or type(self.min_fee) is not int or self.min_fee < 0):
+            raise ValueError("交易规则参数无效")
+
     def applies(self, security: str, day: date) -> bool:
         return self.security == security and self.start <= day <= self.end
 

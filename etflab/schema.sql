@@ -85,8 +85,11 @@ CREATE TABLE IF NOT EXISTS reconcile_issue (
 CREATE TABLE IF NOT EXISTS study_job (
     id INTEGER PRIMARY KEY, snapshot TEXT NOT NULL, mode TEXT NOT NULL, strategy TEXT NOT NULL,
     first TEXT NOT NULL, last TEXT NOT NULL, capital INTEGER NOT NULL, slippage INTEGER NOT NULL,
-    state TEXT NOT NULL DEFAULT 'queued', result TEXT
+    state TEXT NOT NULL DEFAULT 'queued', result TEXT,
+    snapshot_sha256 TEXT, client_request_id TEXT, request_fingerprint TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_study_job_client_req
+    ON study_job(client_request_id) WHERE client_request_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -103,6 +106,7 @@ CREATE TABLE IF NOT EXISTS ai_forecast (
     symbol TEXT NOT NULL,
     base_day TEXT NOT NULL,
     base_price REAL NOT NULL,
+    base_adjusted_price REAL,
     horizon_days INTEGER NOT NULL,
     source TEXT NOT NULL,
     direction TEXT NOT NULL,
@@ -111,6 +115,8 @@ CREATE TABLE IF NOT EXISTS ai_forecast (
     confidence INTEGER,
     summary TEXT NOT NULL,
     detail_json TEXT NOT NULL,
+    is_intraday INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT,
     target_day TEXT,
     actual_price REAL,
     actual_return REAL,

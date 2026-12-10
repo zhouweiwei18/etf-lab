@@ -141,11 +141,14 @@ def _known_close_prices(source, now):
     return prices
 
 
+def bar_matches_reference(bar, ref) -> bool:
+    return ref is not None and ref.lower == bar.lower and ref.upper == bar.upper
+
+
 def _verified_execution_bars(events, references):
     for item in events:
         bar = item.bar
-        ref = references.get(bar.security)
-        if ref is not None and ref.lower == bar.lower and ref.upper == bar.upper and item.eligible():
+        if bar_matches_reference(bar, references.get(bar.security)) and item.eligible():
             yield bar
 
 
@@ -215,23 +218,27 @@ def _run_account(ledger, account, sessions, position, now, today, rules, referen
     name = account["id"]
     benchmark = account["benchmark"]
     actions = today.get("cash_events", [])
-    _advance_dividends(ledger, name, day, now, actions, registered=False)
+    payload_days = payload.get("days", {})
+    _advance_dividends(ledger, name, day, now, actions, registered=False, payload_days=payload_days)
     if benchmark:
-        _advance_dividends(ledger, benchmark, day, now, actions, registered=False)
+        _advance_dividends(ledger, benchmark, day, now, actions, registered=False, payload_days=payload_days)
     active = account["state"] == "active"
     signals = ledger.rows("SELECT * FROM signal WHERE account=? AND day=?", (name, str(previous))) if active else []
     signal = signals[0] if signals else None
     trial = account["execution_day"] is not None
     if trial and account["execution_day"] != str(day):
         signal = None
+    desired = None
+    decision = None
     if signal:
         data = json.loads(signal["data"])
         decision = Decision({symbol: Decimal(weight) for symbol, weight in data["weights"].items()},
                             data["reason"], data["budget"])
         desired = desired_positions(decision, {symbol: Decimal(price) for symbol, price in data["prices"].items()},
                                     data["nav"], rules)
+    if signal or (active and not trial):
         for side, start, end in trade_windows(day):
-            if start - timedelta(seconds=45) <= now < end and not _already_logged(ledger, "submit", name, day, side):
+            if signal and start - timedelta(seconds=45) <= now < end and not _already_logged(ledger, "submit", name, day, side):
                 if trial:
                     symbols = _plan_trial(ledger, name, signal["id"], references, rules, now, start, end) if side == "buy" else set()
                 else:
@@ -239,12 +246,17 @@ def _run_account(ledger, account, sessions, position, now, today, rules, referen
                                         now, start, end, decision.budget)
                 _log(ledger, "submit", name, day, side, "已处理 " + "、".join(sorted(symbols))
                      if symbols else "没有符合条件的委托或缺少盘前参考价")
-            if not trial and side == "buy" and start - timedelta(seconds=45) <= now < end and "SH.510300" in references:
+            if active and not trial and side == "buy" and start - timedelta(seconds=45) <= now < end and "SH.510300" in references:
                 benchmark = benchmark or _open_benchmark(ledger, account)
-                if not ledger.rows("SELECT 1 FROM orders WHERE account=? LIMIT 1", (benchmark,)):
-                    plan_side(ledger, benchmark, signal["id"], "buy", {"SH.510300": None},
-                              references, rules, now, start, end, account["initial_cash"])
-            if now >= end and not _already_logged(ledger, "submit", name, day, side):
+                has_pos = _positions(ledger, benchmark).get("SH.510300", 0) > 0
+                has_order = bool(ledger.rows(
+                    "SELECT 1 FROM orders WHERE account=? AND (day=? OR state IN ('pending','partial')) LIMIT 1",
+                    (benchmark, str(day)),
+                ))
+                if not has_pos and not has_order:
+                    plan_side(ledger, benchmark, f"benchmark:{day}", "buy", {"SH.510300": None},
+                              references, rules, now, start, end, _funds(ledger, benchmark))
+            if signal and now >= end and not _already_logged(ledger, "submit", name, day, side):
                 _log(ledger, "submit", name, day, side, "错过委托窗口")
             visible_at = clock() if clock else now
             visible = _verified_execution_bars(
@@ -253,15 +265,16 @@ def _run_account(ledger, account, sessions, position, now, today, rules, referen
             for bar in first_window_bars(visible, start, end):
                 current = clock() if clock else now
                 if bar.security in rules and bar.available <= current <= bar.end + BAR_DEADLINE:
-                    ledger.process_bar(name, bar, current, rules[bar.security])
-                    if benchmark and side == "buy" and bar.security == "SH.510300":
+                    if signal:
+                        ledger.process_bar(name, bar, current, rules[bar.security])
+                    if benchmark and active and not trial and side == "buy" and bar.security == "SH.510300":
                         ledger.process_bar(benchmark, bar, current, rules[bar.security])
     if active:
         _record_coverage(ledger, name, day, now, signal, events)
     if now >= _clock(day, 15, 30):
-        _advance_dividends(ledger, name, day, now, actions, registered=True)
+        _advance_dividends(ledger, name, day, now, actions, registered=True, payload_days=payload_days)
         if benchmark:
-            _advance_dividends(ledger, benchmark, day, now, actions, registered=True)
+            _advance_dividends(ledger, benchmark, day, now, actions, registered=True, payload_days=payload_days)
         _settle(ledger, account, benchmark, sessions, position, now, today, payload)
 
 
@@ -313,20 +326,59 @@ def _record_coverage(ledger, account, day, now, signal, events):
                        (account, str(day), slot, result))
 
 
-def _advance_dividends(ledger, account, day, now, events, registered):
+def _find_historical_dividend_stage(payload_days, event_id, security, per_share, stage, before_day):
+    matches = []
+    for day_str, day_data in (payload_days or {}).items():
+        try:
+            ev_day = date.fromisoformat(day_str)
+        except ValueError:
+            continue
+        if ev_day >= before_day:
+            continue
+        for ev in day_data.get("cash_events", []):
+            if (ev.get("id") == event_id and ev.get("security") == security
+                    and ev.get("stage") == stage and ev.get("verified") is True
+                    and Decimal(str(ev["per_share"])) == per_share):
+                matches.append(ev_day)
+    return min(matches) if matches else None
+
+
+def _advance_dividends(ledger, account, day, now, events, registered, payload_days=None):
     for event in events:
         stage = event["stage"]
         effective = _datetime(event["effective"])
         if ((stage == "registered") == registered and event["verified"] is True
                 and local_day(effective) == day and effective <= now
                 and event["security"] in SUPPORTED):
-            if not registered and not ledger.rows("""
-                SELECT 1 FROM entitlement WHERE account=? AND event=?
-                UNION ALL
-                SELECT 1 FROM lot WHERE account=? AND security=? AND day<? LIMIT 1
-            """, (account, event["id"], account, event["security"], str(day))):
-                continue
-            ledger.dividend(account, event["id"], event["security"], stage, Decimal(event["per_share"]))
+            per_share = Decimal(event["per_share"])
+            if not registered:
+                has_ent = ledger.rows(
+                    "SELECT stage FROM entitlement WHERE account=? AND event=?",
+                    (account, event["id"]),
+                )
+                if not has_ent:
+                    reg_day = _find_historical_dividend_stage(
+                        payload_days, event["id"], event["security"], per_share, "registered", day
+                    )
+                    if reg_day is not None:
+                        ledger.register_dividend_as_of(
+                            account, event["id"], event["security"], per_share, reg_day
+                        )
+                        has_ent = ledger.rows(
+                            "SELECT stage FROM entitlement WHERE account=? AND event=?",
+                            (account, event["id"]),
+                        )
+                if has_ent and stage == "paid" and has_ent[0]["stage"] == "registered":
+                    ex_day = _find_historical_dividend_stage(
+                        payload_days, event["id"], event["security"], per_share, "receivable", day
+                    )
+                    if ex_day is not None:
+                        ledger.dividend(account, event["id"], event["security"], "receivable", per_share)
+                if not has_ent and not ledger.rows("""
+                    SELECT 1 FROM lot WHERE account=? AND security=? AND day<? LIMIT 1
+                """, (account, event["security"], str(day))):
+                    continue
+            ledger.dividend(account, event["id"], event["security"], stage, per_share)
 
 
 def _settle(ledger, account, benchmark, sessions, position, now, today, payload):

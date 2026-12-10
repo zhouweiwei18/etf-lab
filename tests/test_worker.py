@@ -96,3 +96,17 @@ for file, operation in [(root/'online.db', lambda p: p.read_bytes()),
             report = root / "studies/1/error.log"
             self.assertEqual(job["state"], "done", report.read_text() if report.exists() else job)
             self.assertEqual(json.loads(job["result"])["strategy"]["fees_cents"], 500)
+
+            # #18: 若快照文件在提交后被篡改（哈希不一致），worker 应拒绝执行并标记 failed
+            import hashlib
+            orig_bytes = (snapshot / "sample.json").read_bytes()
+            orig_hash = hashlib.sha256(orig_bytes).hexdigest()
+            job2_id = submit_study(
+                ledger, "sample.json", "daily", "monthly", "2026-05-06", "2026-05-07",
+                10_000_000, 5, snapshot_sha256=orig_hash,
+            )
+            (snapshot / "sample.json").write_text("{}")
+            worker.tick()
+            job2 = ledger.rows("SELECT state,result FROM study_job WHERE id=?", (job2_id,))[0]
+            self.assertEqual(job2["state"], "failed")
+            self.assertIn("哈希", job2["result"])

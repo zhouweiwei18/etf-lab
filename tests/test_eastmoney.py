@@ -156,6 +156,7 @@ class EastmoneyTest(unittest.TestCase):
             self.assertEqual(after_close["status"], "unverified")
             self.assertEqual(after_close["missing_intraday_heartbeat"], [str(day) for day in live])
             for day in live + stable:
+                scheduler_tick(ledger, datetime.combine(day, time(9, 45), SHANGHAI))
                 scheduler_tick(ledger, datetime.combine(day, time(10, 6), SHANGHAI))
             report = audit_online(root, live, ["test"], [archive])
             self.assertEqual(report["status"], "pass")
@@ -182,3 +183,33 @@ class EastmoneyTest(unittest.TestCase):
             report = audit_online(root, live, ["test"], [archive])
             self.assertEqual(report["status"], "unverified")
             self.assertEqual(len(report["untraceable_or_late_fills"]), 1)
+
+            # #10: 三日审计在行情质量 fail（仅 3/18 根 Bar）或缺少卖出窗口心跳时不得 pass
+            feed_path = root / "online-feed.json"
+            feed_data = json.loads(feed_path.read_text())
+            sparse_archive = root / "sparse.jsonl"
+            kept = []
+            # 先保留 3 日准入的全部，但对 live 3 日每只标的每天仅保留 1 根买入窗口 Bar（共 3/18 根）
+            for row in original:
+                row_day = row["received"][:10]
+                if row_day not in {str(d) for d in live} or "T10:05:" in row["received"]:
+                    kept.append(row)
+            sparse_archive.write_text("".join(json.dumps(r) + "\n" for r in kept))
+            # 更新 observations 以反映只有 3/18 根
+            for d in live:
+                obs_file = root / "observations" / f"{d}.jsonl"
+                obs_rows = [json.loads(line) for line in obs_file.read_text().splitlines() if line.strip()]
+                obs_file.write_text("".join(json.dumps(r) + "\n" for r in obs_rows if "T10:05:" in r["received"]))
+            sparse_report = audit_online(root, live, ["test"], [sparse_archive])
+            self.assertEqual(sparse_report["market"]["status"], "fail")
+            self.assertNotEqual(sparse_report["status"], "pass")
+
+            # 恢复完整 observations 并验证缺少卖出窗口心跳时三日审计不通过
+            for d in live:
+                obs_file = root / "observations" / f"{d}.jsonl"
+                obs_file.write_text("".join(json.dumps(r) + "\n" for r in normalized_by_date[d]))
+            with ledger.transaction() as db:
+                db.execute("DELETE FROM operation WHERE kind='heartbeat' AND slot='sell' AND day=?", (str(live[0]),))
+            missing_sell_hb = audit_online(root, live, ["test"], [archive])
+            self.assertIn(str(live[0]), missing_sell_hb["missing_intraday_heartbeat"])
+            self.assertNotEqual(missing_sell_hb["status"], "pass")

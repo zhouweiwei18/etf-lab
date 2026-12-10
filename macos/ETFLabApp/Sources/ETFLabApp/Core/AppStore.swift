@@ -140,6 +140,8 @@ final class AppStore {
         case "heartbeat":
             if selectedSection == .dashboard || selectedSection == .system {
                 await refreshDashboard()
+            } else if selectedSection == .paper {
+                await refreshAccountsAndPaper()
             }
         default:
             break

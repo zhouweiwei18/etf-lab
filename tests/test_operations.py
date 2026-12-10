@@ -62,3 +62,24 @@ class OperationsTest(unittest.TestCase):
             backup = Ledger(root / "backups" / "online-2026-12-10.db")
             self.assertEqual(backup.rows("SELECT id FROM account"), [{"id": "first"}])
             self.assertEqual(len(ledger.rows("SELECT * FROM operation WHERE kind='backup'")), 1)
+
+    def test_daily_backup_retries_after_transient_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            ledger.create_account("acct", 1_000_000)
+            now = datetime(2026, 12, 10, 18, 5, tzinfo=SHANGHAI)
+            # 用普通文件暂时占住 backups 目录导致第一次备份失败
+            blocker = root / "backups"
+            blocker.write_text("occupied")
+            scheduler_tick(ledger, now)
+            first_op = ledger.rows("SELECT result FROM operation WHERE kind='backup' AND day='2026-12-10'")[0]["result"]
+            self.assertIn("备份失败", first_op)
+            # 移除占位文件后重试，必须成功生成备份并更新状态
+            blocker.unlink()
+            scheduler_tick(ledger, now + timedelta(seconds=10))
+            second_op = ledger.rows("SELECT result FROM operation WHERE kind='backup' AND day='2026-12-10'")[0]["result"]
+            self.assertIn("备份校验完成", second_op)
+            backup = Ledger(root / "backups" / "online-2026-12-10.db")
+            self.assertEqual(backup.rows("SELECT id FROM account"), [{"id": "acct"}])
