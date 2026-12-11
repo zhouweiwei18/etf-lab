@@ -361,6 +361,12 @@ struct StudyNavPoint: Codable, Hashable, Identifiable {
     }
 }
 
+struct StudyTradesPage: Codable {
+    let trades: [StudyTradeRow]
+    let total: Int
+    let offset: Int
+}
+
 struct StudyTradeRow: Codable, Hashable, Identifiable {
     let account: String
     let day: String
@@ -421,10 +427,12 @@ struct StudyDetailResponse: Codable {
     let errorLog: String?
     let navSeries: [StudyNavPoint]
     let trades: [StudyTradeRow]
+    let tradeTotal: Int?
     let signals: [StudySignalRow]
 
     enum CodingKeys: String, CodingKey {
         case id, snapshot, mode, strategy, first, last, state, error, sharpe, summary, trades, signals
+        case tradeTotal = "trade_total"
         case capitalCents = "capital_cents"
         case slippageBps = "slippage_bps"
         case strategyReturn = "strategy_return"

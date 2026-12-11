@@ -296,7 +296,7 @@ def create_api_app(
 
     def build_health() -> dict:
         heartbeat_rows = view(
-            "SELECT result FROM operation WHERE kind='heartbeat' AND instance='scheduler' AND slot='latest' LIMIT 1"
+            "SELECT result FROM operation WHERE kind='heartbeat' AND instance='scheduler' AND slot='latest' ORDER BY day DESC LIMIT 1"
         )
         heartbeat = heartbeat_rows[0]["result"] if heartbeat_rows else None
         age_seconds = None
@@ -701,6 +701,11 @@ def create_api_app(
         target = (snapshots_dir / filename).resolve()
         if target.parent != snapshots_dir or not target.is_file() or target.is_symlink():
             raise HTTPException(status_code=404, detail="快照文件不存在")
+        if ledger.path.exists() and view(
+            "SELECT 1 FROM study_job WHERE snapshot=? AND state IN ('queued','running') LIMIT 1",
+            (filename,),
+        ):
+            raise HTTPException(status_code=409, detail="该快照正被排队或运行中的回测使用，请待任务结束后再删除")
         target.unlink()
         event_bus.publish("snapshot_deleted", {"filename": filename})
         return {"deleted": filename}
@@ -754,26 +759,33 @@ def create_api_app(
                 field_errors["snapshot"] = snap_info["error"] or "快照不存在或格式无效"
 
         snap_sha256 = snap_info["sha256"] if (snap_info and snap_info["valid"]) else None
-        req_fingerprint = hashlib.sha256(
-            json.dumps([
-                body.snapshot,
-                snap_sha256,
-                body.mode,
-                body.strategy,
-                body.first,
-                body.last,
-                body.capital_cents,
-                body.slippage_bps,
-            ]).encode("utf-8")
-        ).hexdigest()
+
+        def fingerprint_for(sha256):
+            return hashlib.sha256(
+                json.dumps([
+                    body.snapshot,
+                    sha256,
+                    body.mode,
+                    body.strategy,
+                    body.first,
+                    body.last,
+                    body.capital_cents,
+                    body.slippage_bps,
+                ]).encode("utf-8")
+            ).hexdigest()
+
+        req_fingerprint = fingerprint_for(snap_sha256)
 
         if body.client_request_id:
             existing_rows = view(
-                "SELECT id,state,request_fingerprint FROM study_job WHERE client_request_id=?",
+                "SELECT id,state,request_fingerprint,snapshot_sha256 FROM study_job WHERE client_request_id=?",
                 (body.client_request_id,),
             )
             if existing_rows:
                 existing_fp = existing_rows[0]["request_fingerprint"]
+                if snap_sha256 is None and existing_rows[0]["snapshot_sha256"]:
+                    # 原快照已被删除时，用任务提交时保存的哈希判定是否同一请求
+                    req_fingerprint = fingerprint_for(existing_rows[0]["snapshot_sha256"])
                 if existing_fp is not None and existing_fp != req_fingerprint:
                     raise ValidationAPIError(
                         "相同的 client_request_id 已被用于不同参数的回测请求",
@@ -886,6 +898,7 @@ def create_api_app(
         summary = _parse_json_safe(row.get("result")) if row["state"] == "done" else None
         nav_series = []
         trades = []
+        trade_total = 0
         signals = []
         book_path = study_dir / "book.db"
         if book_path.is_file():
@@ -937,6 +950,7 @@ def create_api_app(
                     LIMIT 500
                 """)
                 trades = trade_rows
+                trade_total = book.rows("SELECT COUNT(*) AS n FROM fill")[0]["n"]
 
                 signal_rows = book.rows(
                     "SELECT id, account, day, version, data FROM signal ORDER BY day, id LIMIT 500"
@@ -964,8 +978,31 @@ def create_api_app(
             "error_log": error_log,
             "nav_series": nav_series,
             "trades": trades,
+            "trade_total": trade_total,
+            "trades_truncated": trade_total > len(trades),
             "signals": signals,
         }
+
+    @app.get("/api/v1/studies/{job_id}/trades", dependencies=[Depends(require_auth)])
+    async def get_study_trades(job_id: int, offset: int = Query(default=0, ge=0), limit: int = Query(default=1000, ge=1, le=5000)):
+        book_path = root / "studies" / str(job_id) / "book.db"
+        if not view("SELECT 1 FROM study_job WHERE id=?", (job_id,)):
+            raise HTTPException(status_code=404, detail="研究任务不存在")
+        if not book_path.is_file():
+            return {"trades": [], "total": 0, "offset": offset}
+        book = Ledger(book_path)
+        try:
+            rows = book.rows("""
+                SELECT o.account, o.day, o.security, o.side, f.bar, f.qty, f.price,
+                       f.gross AS gross_cents, f.fee AS fee_cents, f.pnl AS pnl_cents, f.revision
+                FROM fill f JOIN orders o ON o.id=f.order_id
+                ORDER BY f.bar, o.account, f.rowid
+                LIMIT ? OFFSET ?
+            """, (limit, offset))
+            total = book.rows("SELECT COUNT(*) AS n FROM fill")[0]["n"]
+        except sqlite3.Error:
+            rows, total = [], 0
+        return {"trades": rows, "total": total, "offset": offset}
 
     @app.get("/api/v1/studies/{job_id}", dependencies=[Depends(require_auth)])
     async def get_study_detail(job_id: int):

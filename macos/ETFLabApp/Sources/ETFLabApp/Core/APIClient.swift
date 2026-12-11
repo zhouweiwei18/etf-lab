@@ -104,6 +104,13 @@ final class APIClient: @unchecked Sendable {
         try await request("GET", path: "/api/v1/studies/\(jobId)")
     }
 
+    func fetchStudyTrades(jobId: Int, offset: Int, limit: Int = 1000) async throws -> StudyTradesPage {
+        try await request("GET", path: "/api/v1/studies/\(jobId)/trades", queryItems: [
+            URLQueryItem(name: "offset", value: String(offset)),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ])
+    }
+
     func compareStudies(jobIds: [Int]) async throws -> StudyCompareResponse {
         try await requestJSON("POST", path: "/api/v1/studies/compare", body: ["job_ids": jobIds])
     }
@@ -244,8 +251,19 @@ final class APIClient: @unchecked Sendable {
                     }
                     var currentEvent = "message"
                     var currentData: [String] = []
-                    for try await line in bytes.lines {
+                    // bytes.lines 会吞掉空行，而 SSE 以空行分隔帧，因此按字节自行切行并保留空行
+                    var lineBuffer = Data()
+                    var lines: [String] = []
+                    for try await byte in bytes {
                         if Task.isCancelled { break }
+                        guard byte == 0x0A else {
+                            lineBuffer.append(byte)
+                            continue
+                        }
+                        if lineBuffer.last == 0x0D { lineBuffer.removeLast() }
+                        lines = [String(decoding: lineBuffer, as: UTF8.self)]
+                        lineBuffer.removeAll(keepingCapacity: true)
+                        let line = lines[0]
                         if line.hasPrefix(":") { continue }
                         if line.isEmpty {
                             if !currentData.isEmpty {

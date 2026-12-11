@@ -453,9 +453,30 @@ struct StudyReportView: View {
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.nameFieldStringValue = "study-\(detail.id)-\(detail.strategy)-trades.csv"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let client = store.client else { return }
 
+        Task {
+            // 报告详情最多携带 500 笔成交，导出需分页读取全量
+            var allTrades: [StudyTradeRow] = []
+            do {
+                var offset = 0
+                while true {
+                    let page = try await client.fetchStudyTrades(jobId: detail.id, offset: offset)
+                    allTrades.append(contentsOf: page.trades)
+                    offset += page.trades.count
+                    if page.trades.isEmpty || offset >= page.total { break }
+                }
+            } catch {
+                store.showBanner("导出失败：\(error.localizedDescription)", isError: true)
+                return
+            }
+            writeTradesCSV(allTrades, to: url)
+        }
+    }
+
+    private func writeTradesCSV(_ trades: [StudyTradeRow], to url: URL) {
         var lines = ["account,day,security,side,bar,qty,price,gross_yuan,fee_yuan,pnl_yuan,revision"]
-        for row in detail.trades {
+        for row in trades {
             let gross = String(format: "%.2f", Double(row.grossCents) / 100.0)
             let fee = String(format: "%.2f", Double(row.feeCents) / 100.0)
             let pnl = row.pnlCents.map { String(format: "%.2f", Double($0) / 100.0) } ?? ""

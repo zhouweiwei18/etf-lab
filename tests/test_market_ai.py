@@ -284,6 +284,14 @@ class MarketAITests(unittest.TestCase):
             self.assertEqual(history["stats"]["evaluated"], 1)
             self.assertIsNotNone(history["forecasts"][0]["target_day"])
 
+    def test_deepseek_rejects_remote_plain_http(self):
+        from etflab.deepseek_client import test_connection as check_connection
+
+        with patch("urllib.request.urlopen") as request:
+            with self.assertRaisesRegex(DeepSeekError, "HTTPS"):
+                check_connection(api_key="test-key", base_url="http://llm.example.com/v1")
+            request.assert_not_called()
+
     def test_deepseek_connection_validates_address_and_requires_final_reply(self):
         from etflab.deepseek_client import test_connection as check_connection
 

@@ -58,6 +58,8 @@ def _chat_completion(
             raise ValueError
     except ValueError as exc:
         raise DeepSeekError("API Base URL 无效，请填写接口根地址，例如 https://api.deepseek.com/v1") from exc
+    if base.scheme == "http" and base.hostname.lower() not in {"localhost", "127.0.0.1", "::1"}:
+        raise DeepSeekError("远端 API Base URL 必须使用 HTTPS；仅本机回环地址允许使用 HTTP")
     path = base.path.rstrip("/")
     if not path.endswith("/chat/completions"):
         path += "/chat/completions"

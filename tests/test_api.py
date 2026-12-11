@@ -170,6 +170,53 @@ class APITests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(deleted["deleted"], "my-sample-2.json")
 
+    def test_queued_snapshot_delete_guard_and_retry_after_delete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            app = create_api_app(root, token="test-secret-token-123456", bus=EventBus())
+            raw = json.dumps(sample_snapshot_payload()).encode("utf-8")
+            asyncio.run(api_request(app, "/api/v1/snapshots/import", "POST", raw,
+                                    extra_headers={"X-Filename": "guard.json"}))
+            body = {"snapshot": "guard.json", "mode": "daily", "strategy": "monthly",
+                    "first": "2026-05-06", "last": "2026-05-07", "capital_cents": 10_000_000,
+                    "slippage_bps": 5, "client_request_id": "guard-req-1"}
+            status, job = asyncio.run(api_request(app, "/api/v1/studies", "POST", body))
+            self.assertEqual(status, 200)
+
+            # 排队中的任务引用该快照时拒绝删除
+            status, _ = asyncio.run(api_request(app, "/api/v1/snapshots/guard.json", "DELETE"))
+            self.assertEqual(status, 409)
+            self.assertTrue((root / "snapshots" / "guard.json").exists())
+
+            # 任务结束后可删除，且相同请求重试仍判定为重复而非参数冲突
+            with ledger.transaction() as db:
+                db.execute("UPDATE study_job SET state='done' WHERE id=?", (job["job_id"],))
+            status, _ = asyncio.run(api_request(app, "/api/v1/snapshots/guard.json", "DELETE"))
+            self.assertEqual(status, 200)
+            status, again = asyncio.run(api_request(app, "/api/v1/studies", "POST", body))
+            self.assertEqual(status, 200)
+            self.assertTrue(again["deduplicated"])
+            status, conflict = asyncio.run(api_request(app, "/api/v1/studies", "POST", {**body, "strategy": "trend"}))
+            self.assertEqual(status, 422)
+
+    def test_health_uses_latest_day_heartbeat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = Ledger(root / "online.db")
+            ledger.initialize()
+            now = datetime.now(SHANGHAI)
+            with ledger.transaction() as db:
+                for day, stamp in (("2000-01-01", "2000-01-01T23:59:59+08:00"),
+                                   (now.date().isoformat(), now.isoformat())):
+                    db.execute("INSERT INTO operation(kind,instance,day,slot,result) VALUES('heartbeat','scheduler',?,'latest',?)",
+                               (day, stamp))
+            app = create_api_app(root, token="test-secret-token-123456", bus=EventBus())
+            status, health = asyncio.run(api_request(app, "/api/v1/health"))
+            self.assertEqual(status, 200)
+            self.assertLess(json.dumps(health).count("2000"), 1)
+
     def test_study_validation_idempotency_report_and_compare(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
