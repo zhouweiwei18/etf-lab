@@ -236,6 +236,13 @@ struct StudyReportView: View {
             Group {
                 switch activeTab {
                 case .trades:
+                    if let total = detail.tradeTotal, total > detail.trades.count {
+                        Text("仅预览前 \(detail.trades.count) 笔，共 \(total) 笔成交；导出 CSV 将包含全部成交。")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 14)
+                            .padding(.top, 8)
+                    }
                     tradesTable(detail.trades)
                 case .signals:
                     signalsTable(detail.signals)

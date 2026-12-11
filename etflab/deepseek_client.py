@@ -36,6 +36,18 @@ def _extract_json_object(text: str) -> dict:
     raise DeepSeekError("DeepSeek 返回内容未能解析为结构化 JSON")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # 不跟随重定向，避免 Authorization 被转发到其他地址
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _open(req, timeout):
+    return _OPENER.open(req, timeout=timeout)
+
+
 def _chat_completion(
     *,
     api_key: str,
@@ -85,7 +97,7 @@ def _chat_completion(
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         if exc.code == 401:

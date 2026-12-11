@@ -284,10 +284,45 @@ class MarketAITests(unittest.TestCase):
             self.assertEqual(history["stats"]["evaluated"], 1)
             self.assertIsNotNone(history["forecasts"][0]["target_day"])
 
+    def test_deepseek_does_not_follow_redirects(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from etflab.deepseek_client import test_connection as check_connection
+
+        seen = []
+
+        class Target(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200); self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        class Redirector(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(307)
+                self.send_header("Location", f"http://127.0.0.1:{target.server_port}/x")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        target, redirector = HTTPServer(("127.0.0.1", 0), Target), HTTPServer(("127.0.0.1", 0), Redirector)
+        for server in (target, redirector):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(DeepSeekError):
+                check_connection(api_key="secret-key", base_url=f"http://127.0.0.1:{redirector.server_port}/v1")
+        finally:
+            for server in (target, redirector):
+                server.shutdown(); server.server_close()
+        self.assertEqual(seen, [])
+
     def test_deepseek_rejects_remote_plain_http(self):
         from etflab.deepseek_client import test_connection as check_connection
 
-        with patch("urllib.request.urlopen") as request:
+        with patch("etflab.deepseek_client._open") as request:
             with self.assertRaisesRegex(DeepSeekError, "HTTPS"):
                 check_connection(api_key="test-key", base_url="http://llm.example.com/v1")
             request.assert_not_called()
@@ -295,7 +330,7 @@ class MarketAITests(unittest.TestCase):
     def test_deepseek_connection_validates_address_and_requires_final_reply(self):
         from etflab.deepseek_client import test_connection as check_connection
 
-        with patch("urllib.request.urlopen") as request:
+        with patch("etflab.deepseek_client._open") as request:
             with self.assertRaisesRegex(DeepSeekError, "API Base URL"):
                 check_connection(api_key="test-key", base_url="api.deepseek.com/v1")
             request.assert_not_called()
@@ -330,7 +365,7 @@ class MarketAITests(unittest.TestCase):
                 positions=[],
             )
 
-        with patch("urllib.request.urlopen", side_effect=HTTPError("https://api.deepseek.com", 401, "Unauthorized", {}, None)):
+        with patch("etflab.deepseek_client._open", side_effect=HTTPError("https://api.deepseek.com", 401, "Unauthorized", {}, None)):
             with self.assertRaisesRegex(DeepSeekError, "401"):
                 analyze_symbol(
                     api_key="sk-bad",
@@ -412,7 +447,7 @@ class MarketAITests(unittest.TestCase):
                     "action_suggestion": "控制单笔仓位。",
                 })
                 secret_key = "sk-never-persist-secret-xyz"
-                with patch("urllib.request.urlopen", return_value=fake_llm):
+                with patch("etflab.deepseek_client._open", return_value=fake_llm):
                     st, ai_res = asyncio.run(api_request(
                         app, "/api/v1/ai/analyze-symbol", "POST",
                         {"symbol": "SH.510300", "horizon_days": 5},
@@ -442,7 +477,7 @@ class MarketAITests(unittest.TestCase):
                     "cost_and_drawdown_analysis": "手续费可控",
                     "improvements": ["观察震荡市适应性"],
                 })
-                with patch("urllib.request.urlopen", return_value=diag_resp):
+                with patch("etflab.deepseek_client._open", return_value=diag_resp):
                     st, diag = asyncio.run(api_request(
                         app, "/api/v1/ai/diagnose-study/1", "POST", {},
                         extra_headers={"X-LLM-API-Key": secret_key},
@@ -457,7 +492,7 @@ class MarketAITests(unittest.TestCase):
 
                 # #16: 空 JSON 诊断对象不得默认评级为“良好”
                 empty_diag_resp = FakeResp({})
-                with patch("urllib.request.urlopen", return_value=empty_diag_resp):
+                with patch("etflab.deepseek_client._open", return_value=empty_diag_resp):
                     st, empty_diag = asyncio.run(api_request(
                         app, "/api/v1/ai/diagnose-study/1", "POST", {},
                         extra_headers={"X-LLM-API-Key": secret_key},
