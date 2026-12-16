@@ -22,7 +22,9 @@ concurrency:
 jobs:
   update-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: "1"
     outputs:
       pages_enabled: ${{ steps.check_pages.outputs.enabled }}
     steps:
@@ -43,6 +45,9 @@ jobs:
           FORECAST_LLM_BASE_URL: ${{ secrets.FORECAST_LLM_BASE_URL }}
           FORECAST_LLM_MODEL: ${{ secrets.FORECAST_LLM_MODEL }}
         run: python -B scripts/update_forecast_hub.py --refresh --site-dir data/forecast_hub_site
+
+      - name: Summarize paired forecast results
+        run: cat data/forecast_hub_site/review.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit updated forecast ledger
         run: |

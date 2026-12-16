@@ -8,6 +8,7 @@ from statistics import mean
 import numpy as np
 
 from .market_data import AssetSpec, DEFAULT_TARGET_SPECS
+from .evaluation import MODEL_VERSION, evaluate
 from .predictor import HORIZONS, predict_series
 
 
@@ -148,7 +149,7 @@ def _compute_metrics(records: list[dict], total_evals: int, horizon_days: int) -
     tnr = tn / (tn + fp) if (tn + fp) > 0 else None
     balanced_acc = (0.5 * (tpr + tnr)) if (tpr is not None and tnr is not None) else None
 
-    # 非重叠独立窗口（相邻选中点至少间隔 horizon_days 个交易日）
+    # 非重叠窗口（相邻选中点至少间隔 horizon_days 个交易日）
     non_ov_hits = 0
     non_ov_n = 0
     last_idx = -10**9
@@ -240,7 +241,7 @@ def evaluate_symbol_horizon(
         raise ValueError(f"{spec.symbol} 样本不足以盲测: {n}")
 
     start_eval = 300
-    if rows[0]["day"] < "2017-06-01":
+    if rows[0]["day"] < macro_warmup_day:
         for idx in range(300, n - horizon_days):
             if rows[idx]["day"] >= macro_warmup_day:
                 start_eval = idx
@@ -255,6 +256,9 @@ def evaluate_symbol_horizon(
     # 2. 旧版 8 因子模型预计算
     legacy_feats = legacy_precompute(rows)
 
+    daily = []
+    closes = np.asarray([r["adjusted_close"] for r in rows])
+    returns = closes[horizon_days:] / closes[:-horizon_days] - 1
     baseline_recs = []
     legacy_recs = []
     legacy_conf_recs = []
@@ -275,26 +279,12 @@ def evaluate_symbol_horizon(
         act_up = hub_r["actual_up"]
         act_ret = hub_r["actual_return"]
 
-        # 朴素基准：仅使用 idx - horizon_days 之前已完全到期的样本
-        base_start = max(60, idx - horizon_days - 1800)
-        base_ups = []
-        base_rets = []
-        for i in range(base_start, idx - horizon_days + 1):
-            c0 = float(rows[i]["adjusted_close"])
-            c1 = float(rows[i + horizon_days]["adjusted_close"])
-            if c0 > 0 and c1 > 0:
-                ret_i = c1 / c0 - 1.0
-                base_ups.append(1.0 if ret_i > 0 else 0.0)
-                base_rets.append(ret_i)
-        b_prob = mean(base_ups) if base_ups else 0.5
-        b_ret = mean(base_rets) if base_rets else 0.0
-        baseline_recs.append({
-            "eval_idx": idx,
-            "prob": b_prob,
-            "exp_ret": b_ret,
-            "actual_up": act_up,
-            "actual_ret": act_ret,
-        })
+        baseline_recs.append(dict(eval_idx=idx, prob=hub_r["comparisons"]["frequency"],
+                                  exp_ret=float(np.mean(returns[max(60, idx-horizon_days-1800):idx-horizon_days+1])),
+                                  actual_up=act_up, actual_ret=act_ret))
+        daily.append(dict(day=hub_r["day"], target=hub_r["target_day"], y=act_up, tier=hub_r["tier"],
+                          p={MODEL_VERSION: hub_r["up_probability"], **hub_r["comparisons"]},
+                          expected=hub_r["expected_return"], actual=act_ret))
 
         legacy_item = {
             "eval_idx": idx,
@@ -331,6 +321,8 @@ def evaluate_symbol_horizon(
         "eval_start": rows[aligned_evals[0]]["day"] if aligned_evals else None,
         "eval_end": rows[aligned_evals[-1]]["day"] if aligned_evals else None,
         "eval_count": total_n,
+        "daily": daily,
+        "comparison": evaluate(daily),
         "baseline_up_rate": round(sum(r["actual_up"] for r in baseline_recs) / max(1, total_n), 4),
         "models": {
             "Baseline-Naive": _compute_metrics(baseline_recs, total_n, horizon_days),

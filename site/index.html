@@ -388,6 +388,8 @@
       box-shadow: 0 0 0 2px var(--accent-soft);
     }
     .h-top {
+      flex-wrap: wrap;
+      gap: 4px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -535,7 +537,7 @@
     </main>
 
     <p class="footnote">
-      仅用于个人量化研究与历史准确率核验，不构成任何投资建议。美股/A股/场外基金按各自收盘时点与跨市场无未来函数规则冻结记录。
+      <a href="review.md" download>下载预测复盘</a> · 仅用于个人量化研究与历史准确率核验，不构成任何投资建议。美股/A股/场外基金按各自收盘时点与跨市场无未来函数规则冻结记录。
     </p>
   </div>
 
@@ -549,8 +551,8 @@
         cn_fund: "场外基金",
       };
       const TIER_LABELS = {
-        high: "高把握",
-        medium: "中把握",
+        high: "强信号",
+        medium: "中等信号",
         abstain: "观望",
       };
 
@@ -558,7 +560,7 @@
         data: window.FORECAST_HUB_DATA || null,
         horizon: 10,
         selectedSymbol: null,
-        activeTab: "audit", // "live" | "audit"
+        activeTab: "live", // "live" | "audit"
         onlyHighAudit: false,
       };
 
@@ -611,8 +613,11 @@
 
       function tierBadgeHtml(pred) {
         if (!pred) return `<span class="badge badge-abstain">暂无</span>`;
+        if ((pred.direction === "bullish" ? 1 : -1) * pred.expected_return < 0) {
+          return `<span class="badge badge-warn">${pred.direction === "bullish" ? "偏涨" : "偏跌"} · 收益方向冲突，观望</span>`;
+        }
         if (pred.tier === "abstain") {
-          return `<span class="badge badge-abstain">建议观望 · ${fmtPct(pred.expected_return, true, 1)}</span>`;
+          return `<span class="badge badge-abstain">${pred.direction === "bullish" ? "偏涨" : "偏跌"} · 观望</span>`;
         }
         const cls = pred.direction === "bullish" ? "badge-bull" : "badge-bear";
         const dirText = pred.direction === "bullish" ? "看多" : "看空";
@@ -621,72 +626,51 @@
 
       function reliabilityBadgeHtml(audit) {
         if (!audit || !audit.reliability_grade) return `<span class="badge badge-abstain">暂无盲测</span>`;
-        if (audit.reliability_grade === "effective") {
-          return `<span class="badge badge-info">● ${audit.reliability_label}</span>`;
+        if (audit.reliability_grade === "caution" && audit.bss <= 0) {
+          return '<span class="badge badge-abstain">历史概率未胜基准</span>';
         }
-        if (audit.reliability_grade === "trend_beta") {
-          return `<span class="badge badge-warn">▲ ${audit.reliability_label}</span>`;
-        }
-        return `<span class="badge badge-abstain">○ ${audit.reliability_label}</span>`;
+        const style = audit.reliability_grade === "candidate" ? "info" : "abstain";
+        return `<span class="badge badge-${style}">${audit.reliability_label}</span>`;
+      }
+
+      function escapeText(value) {
+        const el = document.createElement("span");
+        el.textContent = String(value);
+        return el.innerHTML;
       }
 
       function renderKPIs() {
-        const d = state.data;
         const hk = String(state.horizon);
-        const syms = d.symbols || [];
-        let hiBull = 0, hiBear = 0, midCnt = 0, abstainCnt = 0;
-        let highAccs = [], baseAccs = [], legAccs = [];
-        let strongest = null;
-
-        syms.forEach((s) => {
-          const p = s.latest && s.latest[hk];
-          const a = s.audit && s.audit[hk];
-          if (p) {
-            if (p.tier === "high") {
-              if (p.direction === "bullish") hiBull++; else hiBear++;
-            } else if (p.tier === "medium") {
-              midCnt++;
-            } else {
-              abstainCnt++;
-            }
-            if (!strongest || p.conviction > strongest.p.conviction) {
-              strongest = { s, p };
-            }
-          }
-          if (a) {
-            if (typeof a.high_acc === "number") highAccs.push(a.high_acc);
-            if (typeof a.baseline_acc === "number") baseAccs.push(a.baseline_acc);
-            if (typeof a.legacy_acc === "number") legAccs.push(a.legacy_acc);
-          }
-        });
-
-        const avg = (arr) => arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : null;
-        const ql = d.summary && d.summary.quant_live ? d.summary.quant_live : { total: 0, settled: 0, hit_rate: null };
-
-        const strongestText = strongest
-          ? `${strongest.s.name} ${strongest.p.direction === "bullish" ? "看多" : "看空"} ${fmtPct(strongest.p.expected_return, true, 1)}`
-          : "—";
-
+        const syms = state.data.symbols;
+        const signals = syms.map(s => s.latest[hk]).filter(Boolean);
+        const up = signals.filter(p => p.direction === "bullish").length;
+        const q = state.data.summary.by_horizon[hk];
+        const reviews = syms.map(s => s.review[hk]);
+        const good = reviews.filter(r => r.trend === "近期改善").length;
+        const ready = reviews.filter(r => r.windows >= 40).length;
+        const paired = reviews.map(r => r.ranking[state.data.model_version]).filter(Boolean);
+        const count = paired.reduce((sum, r) => sum + r.n, 0);
+        const edge = count ? paired.reduce((sum, r) => sum + r.n * r.edge, 0) / count : null;
         document.getElementById("kpiGrid").innerHTML = `
           <div class="kpi-card">
-            <div class="kpi-label">T+${state.horizon} 今日信号分布 (${syms.length}只)</div>
-            <div class="kpi-value">${hiBull + hiBear} <span style="font-size:13px;font-weight:600;color:var(--text-muted)">只高把握</span></div>
-            <div class="kpi-sub">看多 ${hiBull} · 看空 ${hiBear} · 中把握 ${midCnt} · 观望 ${abstainCnt}</div>
+            <div class="kpi-label">T+${hk} · 最新收盘方向</div>
+            <div class="kpi-value"><span class="bull">${up} 涨</span> · <span class="bear">${signals.length-up} 跌</span></div>
+            <div class="kpi-sub">观望 ${signals.filter(p=>p.tier==="abstain").length} 只 · 迟发 ${signals.filter(p=>p.late).length} 只</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">关注池 8 年高把握均值胜率</div>
-            <div class="kpi-value">${fmtProb(avg(highAccs))}</div>
-            <div class="kpi-sub">朴素基准 ${fmtProb(avg(baseAccs))} · 原8因子 ${fmtProb(avg(legAccs))}</div>
+            <div class="kpi-label">按时冻结 · 到期命中率</div>
+            <div class="kpi-value">${q.settled ? fmtProb(q.hit_rate) : "待结算"}</div>
+            <div class="kpi-sub">命中 ${q.hits} / ${q.settled} · 待到期 ${q.pending}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">实盘冻结台账累计</div>
-            <div class="kpi-value">${ql.total} <span style="font-size:13px;font-weight:600;color:var(--text-muted)">条已冻结</span></div>
-            <div class="kpi-sub">已到期 ${ql.settled} 条 · 实盘命中率 ${ql.hit_rate !== null ? fmtProb(ql.hit_rate) : "待首批到期"}</div>
+            <div class="kpi-label">命中率相对同日基准</div>
+            <div class="kpi-value">${edge === null ? "待对照" : (edge>0?"+":"")+(edge*100).toFixed(1)+" 个百分点"}</div>
+            <div class="kpi-sub">${count} 条同日配对 · 排除迟发</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">T+${state.horizon} 当前最强信号</div>
-            <div class="kpi-value" style="font-size:17px;line-height:1.45">${strongestText}</div>
-            <div class="kpi-sub">${strongest ? `上涨概率 ${fmtProb(strongest.p.up_probability)} · 把握度 ${(strongest.p.conviction * 100).toFixed(0)}分` : "暂无数据"}</div>
+            <div class="kpi-label">近期预测有改善吗？</div>
+            <div class="kpi-value">${ready ? good + " / " + ready + " 只改善" : "样本不足"}</div>
+            <div class="kpi-sub">每只比较前后两组 20 个非重叠窗口</div>
           </div>
         `;
       }
@@ -719,7 +703,7 @@
               ${reliabilityBadgeHtml(audit)}
             </div>
             <div class="wc-bar-wrap">
-              <span>8年高把握 ${fmtProb(hiAcc)}</span>
+              <span>历史强信号 ${fmtProb(hiAcc)}</span>
               <div class="wc-bar"><span style="width:${hiAcc ? Math.min(100, Math.round(hiAcc * 100)) : 0}%"></span></div>
               <span>${audit && audit.high_coverage ? Math.round(audit.high_coverage * 100) + "%出手" : "—"}</span>
             </div>
@@ -891,12 +875,27 @@
         const curAudit = symObj.audit && symObj.audit[hk];
         const liveStats = symObj.live_stats && symObj.live_stats[hk];
 
-        let honestTip = "该标的在 8 年样本外高把握条件下表现稳健，可结合多空概率与误差带做决策参考。";
-        if (curAudit && curAudit.reliability_grade === "trend_beta") {
-          honestTip = "坦诚提示：该美股指数过去 8 年处于长期慢牛，模型表面高胜率主要顺应了大盘上涨基准（多空平衡准确率约 50%），看空拐点预测胜率有限，请勿将系统当成抄底逃顶神器。";
-        } else if (curAudit && curAudit.reliability_grade === "caution") {
-          honestTip = "坦诚提示：该标的在历史盲测中未显著跑赢朴素基准（纯日线量价+宏观特征触及天花板），请将其视为观察与辅助对账样本，谨慎参考。";
-        }
+        const review = symObj.review[hk];
+        const version = state.data.model_version;
+        const last = symObj.live_records.find(r => r.source === "quant" && r.model_version === version &&
+          r.horizon === state.horizon && r.status === "settled" && r.late === false);
+        const outcome = last ? `${last.base_day} 预测${last.direction === "bullish" ? "涨" : "跌"}，${last.target_day} 实际 ${fmtPct(last.actual_return,true,2)}，${last.hit ? "命中" : "未中"}` : "暂无按时预测到期";
+        const trend = review.windows < 40 ? `${review.trend}（${review.windows}/40 个非重叠窗口）` :
+          `${review.trend} · 概率误差改善率 ${fmtPct(review.previous.bss,true,1)} → ${fmtPct(review.recent.bss,true,1)}`;
+        const honestTip = `T+${hk} · ${outcome}。 ${trend}${curPred?.late ? " · 最新为迟发补录" : ""}${symObj.missing_days.length ? " · 漏记 " + symObj.missing_days.length + " 天" : ""}`;
+        const names = {"always-up":"始终预测涨", frequency:"历史上涨频率", ma20:"20 日均线", momentum20:"20 日动量", reversal5:"5 日反转", "shrink-v1":"概率收缩", "us-vix-v1":"美股波动率", "gold-lead-v1":"隔夜黄金", "cn-volume-v1":"A 股成交量"};
+        const scores = state.activeTab === "live" ? review.ranking : curAudit.comparison;
+        const ranking = Object.entries(scores).map(([key,v]) => `<tr><td>${key===version?"正式模型":names[key] || escapeText(key)}</td>
+          <td>${v.n}</td><td>${fmtProb(v.accuracy)}</td><td>${(v.edge*100).toFixed(1)}</td>
+          <td>${["always-up","ma20","momentum20","reversal5"].includes(key)?"—":fmtPct(v.bss,true,1)}</td>
+          <td>${v.eligible === false ? "仅研究" : v.eligible ? "可并行验证" : v.review ? "待复核" : "—"}</td></tr>`).join("");
+        const ai = Object.entries(review.ai).map(([model,v]) => `<p>AI ${escapeText(model)} · 同日 ${v.ai.n} 条，方向命中 ${fmtProb(v.ai.accuracy)}，概率误差改善率（正式 / AI / 等权） ${fmtPct(v[version].bss,true,1)} / ${fmtPct(v.ai.bss,true,1)} / ${fmtPct(v.blend.bss,true,1)}</p>`).join("");
+        const compare = `<details style="margin:12px 0;font-size:13px"><summary style="cursor:pointer">预测能力对照 · ${state.activeTab==="live" ? "按时冻结" : "历史回放"}</summary>
+          <p>相对历史上涨频率，概率误差改善率为正才更准。方向按涨与未涨（含持平）计分，观望也计入。强信号仅代表专家一致度与概率偏离程度。近期改善要求误差改善率为正且提高，方向优势不下降。</p>
+          <div class="table-wrap"><table><thead><tr><th>模型</th><th>配对数</th><th>命中率</th><th>超额百分点</th><th>概率误差改善率</th><th>候选状态</th></tr></thead>
+          <tbody>${ranking || '<tr><td colspan="6">等待首批同日对照结算</td></tr>'}</tbody></table></div>
+          ${state.activeTab==="live" ? ai : ""}
+          <p>概率校准（预测 → 实际上涨） ${(scores[version]?.calibration || []).map(b=>fmtProb(b.forecast)+" → "+fmtProb(b.actual)+"（"+b.n+" 次）").join(" · ") || "待结算"}</p></details>`;
 
         const horizonCardsHtml = [5, 10, 20].map((h) => {
           const p = symObj.latest && symObj.latest[String(h)];
@@ -909,8 +908,8 @@
                 <span class="h-title">未来 ${h} 个交易日</span>
                 ${tierBadgeHtml(p)}
               </div>
-              <div class="h-ret ${cls}">${fmtPct(p.expected_return, true, 2)}</div>
-              <div class="h-meta">参考价 ${fmtPrice(p.target_ref_price, symObj.symbol)} · 上涨概率 ${fmtProb(p.up_probability)}</div>
+              <div class="h-ret ${cls}">${p.direction==="bullish"?"偏涨":"偏跌"} · ${fmtProb(p.direction==="bullish"?p.up_probability:1-p.up_probability)}</div>
+              <div class="h-meta">预期收益 ${fmtPct(p.expected_return,true,2)} · 参考价 ${fmtPrice(p.target_ref_price,symObj.symbol)}</div>
               <div class="h-meta" style="margin-top:2px">P20~P80 区间: ${fmtPrice(p.p20_price, symObj.symbol)} ~ ${fmtPrice(p.p80_price, symObj.symbol)}</div>
               <div class="experts-row">
                 <span>线性 ${fmtProb(exp.linear)}</span>
@@ -927,9 +926,9 @@
           const rowsHtml = rows.length ? rows.map((r) => `
             <tr>
               <td>${r.base_day}</td>
-              <td>${r.source === "llm" ? `AI (${r.model_version})` : "量化集成"}</td>
-              <td>${r.late ? `<span class="badge badge-warn">盘中生成</span>` : `<span class="badge badge-info">收盘冻结</span>`}</td>
-              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${fmtPct(r.expected_return, true, 2)}</td>
+              <td>${r.source === "llm" ? `AI (${escapeText(r.model_version)})` : escapeText(r.model_version)}</td>
+              <td>${r.late ? `<span class="badge badge-warn">迟发补录</span>` : `<span class="badge badge-info">收盘冻结</span>`}</td>
+              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${r.direction==="bullish"?"涨":"跌"} · ${fmtProb(r.direction==="bullish"?r.up_probability:1-r.up_probability)}<br>预期 ${fmtPct(r.expected_return, true, 2)}</td>
               <td>${TIER_LABELS[r.tier] || r.tier}</td>
               <td>${r.target_day || "待到期"}</td>
               <td class="num">${r.actual_return !== null ? fmtPct(r.actual_return, true, 2) : "—"}</td>
@@ -939,10 +938,10 @@
 
           tabBodyHtml = `
             <div class="audit-metrics">
-              <div class="am-box"><div class="am-label">累计冻结</div><div class="am-val">${liveStats ? liveStats.total : 0}</div><div class="am-sub">待到期 ${liveStats ? liveStats.pending : 0}</div></div>
-              <div class="am-box"><div class="am-label">已到期结算</div><div class="am-val">${liveStats ? liveStats.settled : 0}</div><div class="am-sub">严格收盘 ${liveStats ? liveStats.strict_settled : 0}</div></div>
-              <div class="am-box"><div class="am-label">实盘命中率</div><div class="am-val">${liveStats && liveStats.hit_rate !== null ? fmtProb(liveStats.hit_rate) : "—"}</div><div class="am-sub">严格前瞻 ${liveStats && liveStats.strict_hit_rate !== null ? fmtProb(liveStats.strict_hit_rate) : "—"}</div></div>
-              <div class="am-box"><div class="am-label">当前基准日</div><div class="am-val" style="font-size:14px">${symObj.latest_day}</div><div class="am-sub">${curPred && curPred.late ? "今日盘中补记" : "收盘前瞻冻结"}</div></div>
+              <div class="am-box"><div class="am-label">按时冻结</div><div class="am-val">${liveStats ? liveStats.total : 0}</div><div class="am-sub">待到期 ${liveStats ? liveStats.pending : 0}</div></div>
+              <div class="am-box"><div class="am-label">已到期结算</div><div class="am-val">${liveStats ? liveStats.settled : 0}</div><div class="am-sub">迟发不计入</div></div>
+              <div class="am-box"><div class="am-label">方向命中率</div><div class="am-val">${liveStats && liveStats.hit_rate !== null ? fmtProb(liveStats.hit_rate) : "—"}</div><div class="am-sub">命中 ${liveStats.hits} 次</div></div>
+              <div class="am-box"><div class="am-label">当前基准日</div><div class="am-val" style="font-size:14px">${symObj.latest_day}</div><div class="am-sub">${curPred && curPred.late ? "迟发补录" : "收盘前瞻冻结"}</div></div>
               <div class="am-box"><div class="am-label">大模型独立比拼</div><div class="am-val" style="font-size:14px">${state.data.llm_enabled ? "已开启" : "未配置密钥"}</div><div class="am-sub">GitHub Secrets 可配</div></div>
             </div>
             <div class="table-wrap">
@@ -959,7 +958,7 @@
             <tr>
               <td>${r.base_day}</td>
               <td>${r.target_day}</td>
-              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${fmtPct(r.expected_return, true, 2)}</td>
+              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${r.direction==="bullish"?"涨":"跌"} · 预期 ${fmtPct(r.expected_return, true, 2)}</td>
               <td class="num">${fmtProb(r.up_probability)}</td>
               <td>${TIER_LABELS[r.tier] || r.tier}</td>
               <td class="num ${r.actual_return >= 0 ? "bull" : "bear"}">${fmtPct(r.actual_return, true, 2)}</td>
@@ -969,15 +968,15 @@
 
           tabBodyHtml = `
             <div class="audit-metrics">
-              <div class="am-box"><div class="am-label">高把握命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.high_acc) : "—"}</div><div class="am-sub">出手覆盖 ${curAudit && curAudit.high_coverage ? Math.round(curAudit.high_coverage * 100) + "%" : "—"} (${curAudit ? curAudit.high_samples : 0}次)</div></div>
-              <div class="am-box"><div class="am-label">非重叠独立命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.non_overlap_acc) : "—"}</div><div class="am-sub">${curAudit ? curAudit.non_overlap_samples : 0} 个独立窗口</div></div>
+              <div class="am-box"><div class="am-label">强信号命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.high_acc) : "—"}</div><div class="am-sub">出手覆盖 ${curAudit && curAudit.high_coverage ? Math.round(curAudit.high_coverage * 100) + "%" : "—"} <br>同日基准 ${fmtProb(curAudit.high_base)} · 猜涨 ${fmtProb(curAudit.high_up)}</div></div>
+              <div class="am-box"><div class="am-label">非重叠命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.non_overlap_acc) : "—"}</div><div class="am-sub">${curAudit ? curAudit.non_overlap_samples : 0} 个非重叠窗口</div></div>
               <div class="am-box"><div class="am-label">全量 vs 朴素基准</div><div class="am-val">${curAudit ? fmtProb(curAudit.full_acc) : "—"}</div><div class="am-sub">基准 ${curAudit ? fmtProb(curAudit.baseline_acc) : "—"} · 旧版 ${curAudit ? fmtProb(curAudit.legacy_acc) : "—"}</div></div>
               <div class="am-box"><div class="am-label">多空平衡准确率</div><div class="am-val">${curAudit ? fmtProb(curAudit.balanced_acc) : "—"}</div><div class="am-sub">多 ${curAudit ? fmtProb(curAudit.bullish_prec) : "—"} / 空 ${curAudit ? fmtProb(curAudit.bearish_prec) : "—"}</div></div>
-              <div class="am-box"><div class="am-label">最大回撤对照</div><div class="am-val" style="font-size:14px">${curAudit ? fmtPct(curAudit.bh_mdd, false, 1) : "—"} → ${curAudit ? fmtPct(curAudit.sig_mdd, false, 1) : "—"}</div><div class="am-sub">${curAudit ? `${curAudit.eval_start} ~ ${curAudit.eval_end}` : ""}</div></div>
+              <div class="am-box"><div class="am-label">概率误差改善率</div><div class="am-val">${fmtPct(curAudit.bss,true,1)}</div><div class="am-sub">${curAudit ? `${curAudit.eval_start} ~ ${curAudit.eval_end}` : ""}</div></div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
               <span class="muted" style="font-size:12px">以下为最近 30 期已到期严格样本外滚动回放（非实盘冻结记录，每期仅使用基准日及以前数据预测）：</span>
-              <label class="filter-check"><input type="checkbox" id="onlyHighChk" ${state.onlyHighAudit ? "checked" : ""} /> 仅看高把握出手</label>
+              <label class="filter-check"><input type="checkbox" id="onlyHighChk" ${state.onlyHighAudit ? "checked" : ""} /> 仅看强信号出手</label>
             </div>
             <div class="table-wrap">
               <table>
@@ -1013,7 +1012,7 @@
                 <span><i class="legend-dot" style="background:var(--text)"></i>实际收盘</span>
                 <span><i class="legend-dot" style="background:#64748b"></i>MA20</span>
                 <span><i class="legend-dot" style="background:#f59e0b"></i>MA60</span>
-                <span><i class="legend-dot" style="background:var(--accent)"></i>预测中值路径</span>
+                <span><i class="legend-dot" style="background:var(--accent)"></i>预期收益路径</span>
                 <span><i class="legend-dot" style="background:var(--band-fill);height:8px"></i>历史误差带(P20~P80)</span>
               </div>
             </div>
@@ -1026,10 +1025,11 @@
           <div class="card">
             <div class="tabs-bar">
               <div class="segmented" role="tablist">
-                <button type="button" id="tabAuditBtn" class="${state.activeTab === "audit" ? "active" : ""}">8年盲测底牌 & 近30期复盘</button>
-                <button type="button" id="tabLiveBtn" class="${state.activeTab === "live" ? "active" : ""}">实盘冻结台账 (${(symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon).length})</button>
+                <button type="button" id="tabAuditBtn" class="${state.activeTab === "audit" ? "active" : ""}">历史回放与对照</button>
+                <button type="button" id="tabLiveBtn" class="${state.activeTab === "live" ? "active" : ""}">每日预测与结果 (${(symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon).length})</button>
               </div>
             </div>
+            ${compare}
             ${tabBodyHtml}
           </div>
         `;
@@ -1061,7 +1061,7 @@
           state.selectedSymbol = state.data.symbols[0].symbol;
         }
         document.getElementById("headerMeta").textContent =
-          `模型 ${state.data.model_version} · 最近更新 ${state.data.generated_at} · 实盘记录与历史盲测严格隔离`;
+          `模型 ${state.data.model_version} · 最近更新 ${state.data.generated_at} · 按时预测单独计分 · 历史回放仅供研究`;
         renderKPIs();
         renderWatchlist();
         renderDetail();

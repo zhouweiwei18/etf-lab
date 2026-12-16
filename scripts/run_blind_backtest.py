@@ -49,17 +49,17 @@ def build_markdown_report(results: list[dict], elapsed_sec: float) -> str:
     lines: list[str] = []
     lines.append("# 中美核心指数与场内外基金：多年历史样本外准确率盲测报告")
     lines.append("")
-    lines.append("> **严格无未来函数声明**：所有预测均在历史每一评估日 `t` 严格只使用 `<= t` 可观测数据训练；跨市场对齐时，A 股/国内基金在 `D` 日收盘预测仅读取严格早于 `D` (`< D`) 的隔夜美股与全球指标；训练集样本严格满足 `i + H <= t`；所有准确率均在完全未参与当期训练与调参的样本外窗口上统计。")
+    lines.append("> **严格无未来函数声明**：所有预测均在历史每一评估日 `t` 严格只使用 `<= t` 可观测数据训练；跨市场对齐时，A 股/国内基金在 `D` 日收盘预测仅读取严格早于 `D` (`< D`) 的隔夜美股与全球指标；训练集样本严格满足 `i + H <= t`；历史回放用于研究，已查看的样本不能当作未知未来。")
     lines.append("")
     lines.append(f"- 覆盖标的：**14 只**（A 股核心指数 5 只、美股核心指数 3 只、场内 ETF 3 只、场外公募基金 3 只）")
-    lines.append(f"- 测试周期：`T+5`、`T+10`、`T+20`（滚动步长 `step=2` 个交易日，另附严格非重叠独立窗口核验）")
+    lines.append(f"- 测试周期：`T+5`、`T+10`、`T+20`（滚动步长 `step=2` 个交易日，另附严格非重叠窗口核验）")
     lines.append(f"- 耗时：`{elapsed_sec:.1f}s`")
     lines.append("")
 
     # 1. 分周期总览汇总
     lines.append("## 一、总体对比总览（按预测周期均值）")
     lines.append("")
-    lines.append("| 周期 | 朴素基准全量 | 旧版 8 因子全量 | 新模型全量 | 新模型中+高把握 (覆盖率) | 新模型高把握出手 (覆盖率) | 高把握 vs 旧版 | 高把握非重叠独立窗口 |")
+    lines.append("| 周期 | 朴素基准全量 | 旧版 8 因子全量 | 新模型全量 | 新模型中+高把握 (覆盖率) | 新模型高把握出手 (覆盖率) | 高把握 vs 同日基准 | 高把握非重叠窗口 |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
 
     for h in (5, 10, 20):
@@ -79,11 +79,13 @@ def build_markdown_report(results: list[dict], elapsed_sec: float) -> str:
         f_acc = avg_acc("ForecastHub-Full")
         mh_acc = avg_acc("ForecastHub-MidHigh")
         hi_acc = avg_acc("ForecastHub-HighConviction")
+        matching = [r["comparison"]["frequency"]["high_accuracy"] for r in sub
+                    if r["comparison"]["frequency"]["high_accuracy"] is not None]
         lines.append(
             f"| T+{h} | {_fmt_pct(b_acc)} | {_fmt_pct(l_acc)} | {_fmt_pct(f_acc)} | "
             f"{_fmt_pct(mh_acc)} ({avg_cov('ForecastHub-MidHigh'):.1%}) | "
             f"{_fmt_pct(hi_acc)} ({avg_cov('ForecastHub-HighConviction'):.1%}) | "
-            f"{_fmt_pp(hi_acc, l_acc)} | {_fmt_pct(avg_no_ov('ForecastHub-HighConviction'))} |"
+            f"{_fmt_pp(hi_acc, mean(matching) if matching else None)} | {_fmt_pct(avg_no_ov('ForecastHub-HighConviction'))} |"
         )
     lines.append("")
 
@@ -123,7 +125,7 @@ def build_markdown_report(results: list[dict], elapsed_sec: float) -> str:
     for h in (10, 20, 5):
         lines.append(f"## 三、逐标的详细盲测成绩（T+{h}）")
         lines.append("")
-        lines.append("| 标的 | 名称 | 盲测区间 | 样本数 | 基准 | 旧版8因子 | 新模型全量 (平衡) | 看多/看空胜率 | 高把握 (样本/覆盖) | 非重叠独立准确率 | 信号仓位年化/回撤 vs 满仓 |")
+        lines.append("| 标的 | 名称 | 盲测区间 | 样本数 | 基准 | 旧版8因子 | 新模型全量 (平衡) | 看多/看空胜率 | 高把握 (样本/覆盖) | 非重叠准确率 | 信号仓位年化/回撤 vs 满仓 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for r in [x for x in results if x["horizon"] == h]:
             m_b = r["models"]["Baseline-Naive"]

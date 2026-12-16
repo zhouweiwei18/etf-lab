@@ -5,6 +5,14 @@
 - **在线看板**：[https://zhouweiwei18.github.io/etf-lab/](https://zhouweiwei18.github.io/etf-lab/)
 - **自动更新**：工作流 [forecast-hub.yml](.github/workflows/forecast-hub.yml) 每个工作日北京时间 `16:15`（A 股/ETF）、`22:30`（场外基金）、次日 `06:30`（美股）自动拉取收盘数据、结算到期准确率、冻结新预测并更新网页。
 
+## 看懂三个结果
+
+- **预测涨跌**　看各标的最新收盘日和 T+5 / 10 / 20 方向。强信号不保证命中，收益方向冲突时观望。
+- **到期对错**　默认展示每日预测与结果。迟发单列，按时冻结、已到期的正式模型才计分。
+- **能力变化**　展开预测能力对照，看同日基准和概率误差。按标的比较前后各 20 个非重叠窗口，证据不足时不判进步。可下载滚动复盘。
+
+应用版本 v0.7.0，正式预测仍用 `forecasthub-v1`。详见[评估与复现](docs/research/forecast-trust.md)。
+
 ## 默认跟踪标的
 
 在 [watchlist.json](forecast_hub/watchlist.json) 中维护，可随时增删：
@@ -19,7 +27,10 @@
 # 1. 拉取最新行情、结算台账并生成离线看板（输出至 data/forecast_hub_site/index.html）
 .venv/bin/python -B scripts/update_forecast_hub.py --refresh
 
-# 2. 运行多年严格样本外对比盲测
+# 2. 重放当前自选池，保存行情快照、逐日结果和摘要
+.venv/bin/python -B scripts/run_watchlist_audit.py
+
+# 可选，扩展 14 标的研究池
 .venv/bin/python -B scripts/run_blind_backtest.py
 
 # 3. 运行单元测试（含防未来函数校验）

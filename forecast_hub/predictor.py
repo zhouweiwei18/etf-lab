@@ -6,6 +6,7 @@ from collections import deque
 import math
 import numpy as np
 
+from .evaluation import comparisons
 from .market_data import AssetSpec, align_context_index
 
 HORIZONS = (5, 10, 20)
@@ -69,7 +70,8 @@ def build_feature_matrix(
         [float(r["volume"]) if r.get("volume") is not None else -1.0 for r in rows],
         dtype=np.float64,
     )
-    has_volume = spec.asset_type != "cn_fund" and bool(np.sum(vols_raw > 0.0) >= max(60, int(0.6 * n)))
+    # 固定预热期确定维度，不能由未来成交量决定历史模型结构。
+    has_volume = spec.asset_type != "cn_fund" and bool(np.sum(vols_raw[:MIN_WARMUP_BARS] > 0.0) >= int(0.6 * MIN_WARMUP_BARS))
 
     daily_rets = np.zeros(n, dtype=np.float64)
     if n > 1:
@@ -528,6 +530,9 @@ def predict_at_index(
     # 专家 3: 浅层梯度提升树桩
     p3 = _fit_boosted_stumps(x_std, q_std, y_cls, sample_w, n_rounds=18, lr=0.14)
 
+    # 仅缓存与动态权重无关的专家输出，回放各日分别重建当时的校准窗口。
+    if "_fits" in feat_bundle:
+        feat_bundle["_fits"][eval_idx] = (p1, p2, p3, r1, r2, q_vol_h, len(train_idx))
     res = _combine_and_calibrate(
         p1,
         p2,
@@ -555,42 +560,45 @@ def predict_series(
     closes: np.ndarray = bundle["closes"]
     days: list[str] = bundle["days"]
 
-    pending: deque[dict] = deque()
-    revealed: deque[dict] = deque(maxlen=120)
-    all_past_actuals: list[int] = []
-    results: list[dict] = []
-
-    for eval_idx in sorted(eval_indices):
-        while pending and pending[0]["expire_idx"] <= eval_idx:
-            item = pending.popleft()
-            all_past_actuals.append(item["actual_up"])
-            revealed.append(item)
-
-        pred = predict_at_index(bundle, eval_idx, horizon_days, revealed_history=revealed)
-        if pred is None:
+    fits = bundle["_fits"] = {}
+    results = []
+    for t in sorted(eval_indices):
+        # 与 v1 每日入口一致，前 179 日隔日取样，最后单独预测 t。
+        indices = [*range(max(300, t - 179), t, 2), t]
+        for i in indices:
+            if i not in fits:
+                fits[i] = None
+                predict_at_index(bundle, i, horizon_days)
+        if not fits[t]:
             continue
-
-        expire_idx = eval_idx + horizon_days
-        if expire_idx < len(closes) and closes[eval_idx] > 0 and closes[expire_idx] > 0:
-            act_ret = float(closes[expire_idx] / closes[eval_idx] - 1.0)
-            act_up = 1 if act_ret > 0.0 else 0
-            base_rate = (
-                float(np.mean(all_past_actuals[-252:]))
-                if len(all_past_actuals) >= 20
-                else 0.5
-            )
-            pending.append({
-                "expire_idx": expire_idx,
-                "p1": pred["experts"]["linear"],
-                "p2": pred["experts"]["knn"],
-                "p3": pred["experts"]["stumps"],
-                "p_raw": pred["p_raw"],
-                "base_rate": base_rate,
-                "actual_up": act_up,
-            })
-            pred["target_day"] = days[expire_idx]
-            pred["actual_return"] = round(act_ret, 6)
-            pred["actual_up"] = act_up
-        pred["eval_idx"] = eval_idx
+        past = [i for i in indices[:-1] if fits[i] and i + horizon_days <= t]
+        history = _daily_history(past, fits, closes, horizon_days)
+        p1, p2, p3, r1, r2, vol, count = fits[t]
+        pred = _combine_and_calibrate(p1, p2, p3, r1, r2, history, q_vol_h=vol)
+        pred.update(day=days[t], eval_idx=t, base_price=float(closes[t]), train_samples=count)
+        pred["comparisons"] = comparisons(spec, bundle, t, horizon_days, pred["up_probability"])
+        if t + horizon_days < len(closes):
+            ret = float(closes[t + horizon_days] / closes[t] - 1.0)
+            pred.update(target_day=days[t + horizon_days], actual_return=ret, actual_up=int(ret > 0))
         results.append(pred)
     return results
+
+
+def _daily_history(past, fits, closes, h):
+    """批量复现 v1 窗口内每个专家当时已揭晓的误差和校准前概率。"""
+    if not past:
+        return []
+    idx = np.asarray(past)
+    probs = np.asarray([fits[i][:3] for i in past])
+    rounded = np.asarray([[round(x, 6) for x in row] for row in probs.tolist()])
+    y = (closes[idx + h] > closes[idx]).astype(int)
+    n = np.searchsorted(idx + h, idx, side="right")
+    denom = np.maximum(n, 1)
+    base = np.where(n >= 20, np.r_[0, y.cumsum()][n] / denom, 0.5)
+    errors = (base - y)[:, None] ** 2 - (rounded - y[:, None]) ** 2
+    skill = np.vstack([np.zeros(3), errors.cumsum(axis=0)])[n] / denom[:, None]
+    skill[n < 30] = 0
+    weights = np.exp(16 * np.clip(skill, -0.1, 0.1))
+    raw = (weights * probs).sum(axis=1) / weights.sum(axis=1)
+    return [dict(p1=a, p2=b, p3=c, p_raw=round(float(p), 6), base_rate=float(rate), actual_up=int(up))
+            for (a, b, c), p, rate, up in zip(rounded, raw, base, y)]

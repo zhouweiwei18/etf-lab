@@ -8,16 +8,18 @@ import math
 import os
 from pathlib import Path
 import shutil
-from statistics import mean
 import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from .review import make_review
+from .audit import compatible, manifest
+from .evaluation import FREQUENCY, MODEL_VERSION, live_review
 from .backtest import evaluate_symbol_horizon
 from .market_data import AssetSpec, NEW_YORK, SHANGHAI, align_context_index
-from .predictor import HORIZONS, build_feature_matrix, predict_series
+from .predictor import HORIZONS, predict_series
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RECORDS_PATH = ROOT / "forecast_hub" / "records" / "forecasts.jsonl"
@@ -25,7 +27,7 @@ DEFAULT_AUDIT_PATH = ROOT / "forecast_hub" / "records" / "blind_audit_summary.js
 DEFAULT_RAW_BACKTEST_PATH = ROOT / "data" / "forecast_hub_cache" / "blind_test_results.json"
 DEFAULT_SITE_DIR = ROOT / "data" / "forecast_hub_site"
 TEMPLATE_INDEX_HTML = ROOT / "site" / "index.html"
-MODEL_VERSION = "forecasthub-v1"
+
 
 
 def _next_weekday_iso(day_str: str) -> str:
@@ -62,10 +64,26 @@ def load_records(path: Path = DEFAULT_RECORDS_PATH) -> list[dict]:
 
 def save_records(records: list[dict], path: Path = DEFAULT_RECORDS_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    content = "\n".join(json.dumps(r, ensure_ascii=False) for r in records)
+    content = "\n".join(json.dumps(r, ensure_ascii=False, allow_nan=False) for r in records)
     if content:
         content += "\n"
-    path.write_text(content, encoding="utf-8")
+    # 旧台账仅允许 pending → settled，一旦结算禁止再改。
+    indexed = {r["id"]: r for r in records}
+    if len(indexed) != len(records):
+        raise ValueError("重复预测 ID")
+    for old in load_records(path):
+        new = indexed.get(old["id"])
+        if old == new:
+            continue
+        fields = {"status", "target_day", "actual_price", "actual_return", "hit", "settled_at"}
+        if (not new or old["status"] != "pending" or new["status"] != "settled"
+                or any(new.get(k) is None for k in fields)
+                or {k: v for k, v in old.items() if k not in fields} !=
+                   {k: v for k, v in new.items() if k not in fields}):
+            raise ValueError("禁止删除或修改冻结预测")
+    tmp = path.with_suffix(".jsonl.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
 
 
 def settle_records(
@@ -95,17 +113,17 @@ def settle_records(
         if target_idx >= len(rows):
             continue
         target_row = rows[target_idx]
-        base_adj = float(rec.get("base_adjusted_price") or rows[base_idx]["adjusted_close"])
+        base_adj = float(rows[base_idx]["adjusted_close"])
         target_adj = float(target_row["adjusted_close"])
         if base_adj <= 0 or target_adj <= 0:
             continue
         actual_ret = target_adj / base_adj - 1.0
         direction = rec["direction"]
-        hit = 1 if ((direction == "bullish" and actual_ret > 0.0) or (direction == "bearish" and actual_ret < 0.0)) else 0
+        hit = int((direction == "bullish") == (actual_ret > 0))
         rec["status"] = "settled"
         rec["target_day"] = target_row["day"]
         rec["actual_price"] = round(float(target_row["close"]), 6)
-        rec["actual_return"] = round(actual_ret, 6)
+        rec["actual_return"] = actual_ret
         rec["hit"] = hit
         rec["settled_at"] = now_iso
         settled_count += 1
@@ -113,13 +131,15 @@ def settle_records(
 
 
 def _compute_reliability_grade(stats: dict) -> tuple[str, str]:
-    hi = stats.get("high_acc")
-    bal = stats.get("balanced_acc")
-    if hi is not None and hi >= 0.545 and bal is not None and bal >= 0.515:
-        return "effective", "历史高把握有效"
-    if hi is not None and hi >= 0.57 and (bal is None or bal < 0.515):
-        return "trend_beta", "长牛顺势有效 · 看空谨慎"
-    return "caution", "历史胜率偏弱 · 谨慎参考"
+    if stats["non_overlap_samples"] < 40 or stats["bss"] is None:
+        return "insufficient", "历史样本不足"
+    if stats["bss"] <= 0:
+        return "caution", "历史概率未胜基准"
+    if stats["full_acc"] <= stats["baseline_acc"]:
+        return "caution", "历史方向未胜基准"
+    if stats["high_acc"] <= stats["high_base"] or stats["high_acc"] <= stats["high_up"]:
+        return "caution", "强信号未胜双基准"
+    return "candidate", "历史有优势 · 待验证"
 
 
 def _compact_audit_entry(raw_res: dict) -> dict:
@@ -129,6 +149,13 @@ def _compact_audit_entry(raw_res: dict) -> dict:
     m_h = raw_res["models"]["ForecastHub-HighConviction"]
     nav = raw_res["nav_check"]
     entry = {
+        "comparison": {
+            name: {k: v for k, v in metrics.items() if k not in ("annual", "calibration") or name == MODEL_VERSION}
+            for name, metrics in raw_res["comparison"].items()
+        },
+        "bss": raw_res["comparison"][MODEL_VERSION]["bss"],
+        "high_base": raw_res["comparison"][FREQUENCY]["high_accuracy"],
+        "high_up": raw_res["comparison"]["always-up"]["high_accuracy"],
         "eval_start": raw_res["eval_start"],
         "eval_end": raw_res["eval_end"],
         "eval_count": raw_res["eval_count"],
@@ -162,43 +189,28 @@ def load_or_update_blind_audit(
     raw_backtest_path: Path = DEFAULT_RAW_BACKTEST_PATH,
     rebuild: bool = False,
 ) -> dict:
-    """加载或补算自选标的 8 年样本外盲测底牌（优先复用已有计算结果，仅补算缺失标的）。"""
-    existing: dict = {}
     if not rebuild and audit_path.is_file():
         existing = json.loads(audit_path.read_text(encoding="utf-8"))
+        complete = all(str(h) in existing.get("symbols", {}).get(s.symbol, {}) for s in targets for h in HORIZONS)
+        if complete and existing.get("model_version") == MODEL_VERSION and compatible(existing.get("manifest", {}), targets, data):
+            return existing
 
-    # 如首次生成，先从 phase-1 完整盲测文件导入已算好的重合标的
-    raw_seed: dict[tuple[str, int], dict] = {}
+    seeds = {}
     if not rebuild and raw_backtest_path.is_file():
-        raw_payload = json.loads(raw_backtest_path.read_text(encoding="utf-8"))
-        for item in raw_payload.get("results") or []:
-            raw_seed[(item["symbol"], int(item["horizon"]))] = item
+        raw = json.loads(raw_backtest_path.read_text(encoding="utf-8"))
+        if raw.get("manifest") and raw["manifest"] == manifest(targets, data):
+            seeds = {(r["symbol"], r["horizon"]): r for r in raw["results"]}
 
-    audit_map: dict[str, dict] = existing.get("symbols") or {}
-    changed = False
+    audit_map = {}
     for spec in targets:
-        sym_entry = audit_map.setdefault(spec.symbol, {})
+        audit_map[spec.symbol] = {}
         for h in HORIZONS:
-            h_key = str(h)
-            if not rebuild and h_key in sym_entry:
-                continue
-            seed = raw_seed.get((spec.symbol, h))
-            if seed is not None:
-                sym_entry[h_key] = _compact_audit_entry(seed)
-            else:
-                print(f"[audit] 计算 {spec.symbol} ({spec.name}) T+{h} 多年样本外盲测底牌...")
-                res = evaluate_symbol_horizon(spec, data, h, step=2)
-                sym_entry[h_key] = _compact_audit_entry(res)
-            changed = True
-
-    out = {
-        "model_version": MODEL_VERSION,
-        "updated_at": existing.get("updated_at") if not changed else datetime.now(SHANGHAI).isoformat(timespec="seconds"),
-        "symbols": audit_map,
-    }
-    if changed or not audit_path.is_file():
-        audit_path.parent.mkdir(parents=True, exist_ok=True)
-        audit_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+            result = seeds.get((spec.symbol, h)) or evaluate_symbol_horizon(spec, data, h, step=2)
+            audit_map[spec.symbol][str(h)] = _compact_audit_entry(result)
+    out = dict(model_version=MODEL_VERSION, manifest=manifest(targets, data),
+               updated_at=datetime.now(SHANGHAI).isoformat(timespec="seconds"), symbols=audit_map)
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    audit_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     return out
 
 
@@ -234,7 +246,7 @@ def compute_recent_and_latest(
         recent_oos = []
         for p in expired[-30:][::-1]:
             pred_up = p["up_probability"] >= 0.5
-            hit = 1 if ((pred_up and p["actual_return"] > 0.0) or ((not pred_up) and p["actual_return"] < 0.0)) else 0
+            hit = int(pred_up == bool(p["actual_up"]))
             recent_oos.append({
                 "base_day": p["day"],
                 "target_day": p["target_day"],
@@ -274,7 +286,7 @@ def maybe_run_llm_forecast(
     data: dict[str, list[dict]],
     records_by_id: dict[str, dict],
     *,
-    now_utc: datetime,
+    now_utc: datetime | None,
 ) -> list[dict]:
     """若环境变量配置了 FORECAST_LLM_API_KEY，则独立调用大模型生成 5/10/20 日情景预测（绝不传入定量预测）。"""
     api_key = os.getenv("FORECAST_LLM_API_KEY", "").strip()
@@ -319,7 +331,7 @@ def maybe_run_llm_forecast(
         "你是独立的金融市场研究助手。仅根据给出的公开收盘日线与宏观环境，"
         "独立判断该标的未来 5、10、20 个交易日的收益方向与幅度。"
         "严格返回 JSON 对象：{\"nodes\": [{\"days\": 5, \"change\": 0.012, \"confidence\": 62, \"reason\": \"简短中文依据\"}, ...]}。"
-        "其中 days 必须为 5、10、20；change 为小数收益率（如 0.015 表示 +1.5%）；confidence 为 0~100 整数。"
+        "其中 days 必须为 5、10、20；change 为小数收益率（如 0.015 表示 +1.5%）；confidence 为预测方向的概率，取 50~100 整数。"
     )
     user_payload = {
         "symbol": spec.symbol,
@@ -356,12 +368,15 @@ def maybe_run_llm_forecast(
             payload = json.loads(resp.read().decode("utf-8"))
         raw_content = payload["choices"][0]["message"]["content"]
         nodes = _extract_json_object(raw_content).get("nodes") or []
-    except Exception as exc:
-        print(f"[llm] {spec.symbol} 调用失败，已跳过: {exc}")
+    except Exception:
+        print(f"[llm] {spec.symbol} 调用失败，已跳过")
         return []
 
+    now_utc = now_utc or datetime.now(SHANGHAI)
     now_iso = now_utc.astimezone(SHANGHAI).isoformat(timespec="seconds")
     late = is_prediction_late(spec.market, base_day, now_utc)
+    if not isinstance(nodes, list):
+        return []
     created: list[dict] = []
     for h in needed_horizons:
         match = [n for n in nodes if isinstance(n, dict) and n.get("days") == h]
@@ -372,8 +387,8 @@ def maybe_run_llm_forecast(
         conf = node.get("confidence", 50)
         if not isinstance(rate, (int, float)) or not math.isfinite(rate) or abs(rate) > 0.5:
             continue
-        if not isinstance(conf, (int, float)):
-            conf = 50
+        if not isinstance(conf, (int, float)) or not math.isfinite(conf) or not 50 <= conf <= 100:
+            continue
         conf_val = max(0, min(100, int(round(conf))))
         direction = "bullish" if rate >= 0 else "bearish"
         tier = "high" if conf_val >= 70 else ("medium" if conf_val >= 55 else "abstain")
@@ -412,7 +427,7 @@ def maybe_run_llm_forecast(
 def _calc_live_stats(recs: list[dict]) -> dict:
     total = len(recs)
     settled = [r for r in recs if r.get("status") == "settled" and r.get("hit") is not None]
-    strict = [r for r in settled if not r.get("late")]
+    strict = [r for r in settled if r.get("late") is False]
     hits = sum(int(r["hit"]) for r in settled)
     strict_hits = sum(int(r["hit"]) for r in strict)
     return {
@@ -439,9 +454,14 @@ def update_and_export(
     now_utc: datetime | None = None,
 ) -> dict:
     """执行：1) 结算到期台账 2) 计算最新预测并幂等冻结 3) 生成盲测底牌 4) 导出静态看板数据。"""
+    fixed_time = now_utc
     now_utc = now_utc or datetime.now(SHANGHAI)
-    now_iso = now_utc.astimezone(SHANGHAI).isoformat(timespec="seconds")
 
+    for spec in targets:
+        series = data.get(spec.symbol, [])
+        if (not series or any(a["day"] >= b["day"] for a, b in zip(series, series[1:]))
+                or any(not math.isfinite(r["adjusted_close"]) or r["adjusted_close"] <= 0 for r in series)):
+            raise ValueError(f"{spec.symbol} 行情缺失、乱序或无效，停止冻结")
     records = load_records(records_path)
     settled_n = settle_records(records, data, now_utc=now_utc)
     records_by_id = {r["id"]: r for r in records}
@@ -462,7 +482,9 @@ def update_and_export(
         rows = data[spec.symbol]
         base_row = rows[-1]
         base_day = base_row["day"]
-        late = is_prediction_late(spec.market, base_day, now_utc)
+        generated = fixed_time or datetime.now(SHANGHAI)
+        now_iso = generated.astimezone(SHANGHAI).isoformat(timespec="seconds")
+        late = is_prediction_late(spec.market, base_day, generated)
 
         for h in HORIZONS:
             item = computed.get(h)
@@ -492,6 +514,9 @@ def update_and_export(
                     "conviction": lat["conviction"],
                     "tier": lat["tier"],
                     "experts": lat["experts"],
+                    "comparisons": {k: v for k, v in lat["comparisons"].items()
+                                    if not k.endswith("-v1") or audit["symbols"][spec.symbol][str(h)]["comparison"][k]["eligible"]},
+                    "audit_signature": audit["manifest"]["signature"],
                     "status": "pending",
                     "target_day": None,
                     "actual_price": None,
@@ -504,13 +529,12 @@ def update_and_export(
                 new_frozen += 1
 
         # 可选独立大模型研判
-        llm_recs = maybe_run_llm_forecast(spec, data, records_by_id, now_utc=now_utc)
+        llm_recs = maybe_run_llm_forecast(spec, data, records_by_id, now_utc=fixed_time)
         for lrec in llm_recs:
             records.append(lrec)
             records_by_id[lrec["id"]] = lrec
             new_frozen += 1
 
-    save_records(records, records_path)
 
     # 组装前端看板 JSON
     symbol_bundles = []
@@ -580,8 +604,14 @@ def update_and_export(
                 a_item["recent_oos"] = c_item["recent_oos"]
             audit_by_h[hk] = a_item
 
+        official = [r for r in sym_live_all if r["source"] == "quant" and r["model_version"] == MODEL_VERSION]
+        days = {}
+        for r in official:
+            days.setdefault(r["base_day"], set()).add(r["horizon"])
+        first = min(days, default=rows[-1]["day"])
+        missing = [r["day"] for r in rows if r["day"] >= first and not set(HORIZONS) <= days.get(r["day"], set())]
         live_stats_by_h = {
-            str(h): _calc_live_stats([r for r in sym_live_all if int(r["horizon"]) == h and r["source"] == "quant"])
+            str(h): _calc_live_stats([r for r in official if int(r["horizon"]) == h and r.get("late") is False])
             for h in HORIZONS
         }
 
@@ -599,13 +629,16 @@ def update_and_export(
             "latest": latest_by_h,
             "audit": audit_by_h,
             "live_stats": live_stats_by_h,
-            "live_records": sym_live_all[:60],
+            "live_records": [{k: v for k, v in r.items() if k not in ("reason", "experts",
+                                                                   "audit_signature")} for r in sym_live_all],
+            "missing_days": missing,
+            "review": {str(h): live_review(sym_live_all, h) for h in HORIZONS},
         })
 
-    quant_all = [r for r in records if r["source"] == "quant"]
+    quant_all = [r for r in records if r["source"] == "quant" and r["model_version"] == MODEL_VERSION and r.get("late") is False]
     llm_all = [r for r in records if r["source"] == "llm"]
     bundle = {
-        "generated_at": now_iso,
+        "generated_at": (fixed_time or datetime.now(SHANGHAI)).astimezone(SHANGHAI).isoformat(timespec="seconds"),
         "model_version": MODEL_VERSION,
         "llm_enabled": bool(os.getenv("FORECAST_LLM_API_KEY", "").strip()),
         "summary": {
@@ -613,7 +646,9 @@ def update_and_export(
             "new_frozen": new_frozen,
             "newly_settled": settled_n,
             "quant_live": _calc_live_stats(quant_all),
-            "llm_live": _calc_live_stats(llm_all),
+            "by_horizon": {str(h): _calc_live_stats([r for r in quant_all if r["horizon"] == h]) for h in HORIZONS},
+            "llm_live": {m: _calc_live_stats([r for r in llm_all if r["model_version"] == m and r.get("late") is False])
+                         for m in sorted({r["model_version"] for r in llm_all})},
         },
         "symbols": symbol_bundles,
     }
@@ -621,7 +656,9 @@ def update_and_export(
     site_dir.mkdir(parents=True, exist_ok=True)
     if TEMPLATE_INDEX_HTML.is_file() and site_dir.resolve() != TEMPLATE_INDEX_HTML.parent.resolve():
         shutil.copy2(TEMPLATE_INDEX_HTML, site_dir / "index.html")
-    json_str = json.dumps(bundle, ensure_ascii=False, indent=2)
+    (site_dir / "review.md").write_text(make_review(bundle), encoding="utf-8")
+    json_str = json.dumps(bundle, ensure_ascii=False, indent=2, allow_nan=False)
+    save_records(records, records_path)
     (site_dir / "dashboard_data.json").write_text(json_str, encoding="utf-8")
     (site_dir / "dashboard_data.js").write_text(
         f"window.FORECAST_HUB_DATA = {json.dumps(bundle, ensure_ascii=False)};\n",
