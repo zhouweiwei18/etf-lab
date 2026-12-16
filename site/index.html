@@ -353,12 +353,45 @@
       margin-right: 4px;
       border-radius: 2px;
     }
+    .forecast-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin: 14px 0 6px;
+    }
+    .forecast-strip button {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: center;
+      gap: 3px 10px;
+      padding: 8px 4px;
+      background: var(--surface-soft);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--text-muted);
+      font: 600 12px var(--mono);
+      cursor: pointer;
+    }
+    .forecast-strip button[aria-pressed="true"] {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .forecast-strip strong { font-size: 15px; }
+    @media (max-width: 520px) {
+      .forecast-strip button { flex-direction: column; align-items: center; }
+      .chart-legend { gap: 5px 10px; }
+      .chart-readout { min-height: 60px; }
+    }
+    .forecast-strip button:hover { border-color: var(--accent); }
     .chart-readout {
       min-height: 20px;
       font-size: 12px;
       font-family: var(--mono);
       color: var(--text-muted);
-      margin-bottom: 6px;
+      line-height: 1.65;
+      margin-top: 6px;
     }
     .chart-wrap {
       width: 100%;
@@ -366,7 +399,8 @@
     }
     svg.forecast-svg {
       width: 100%;
-      height: 290px;
+      height: auto;
+      touch-action: pan-y;
       display: block;
       user-select: none;
     }
@@ -717,7 +751,8 @@
         });
       }
 
-      function renderChartSVG(symObj) {
+      let chartObserver;
+      function renderChartSVG(symObj, width) {
         const hist = (symObj.series || []).slice(-60);
         if (!hist.length) return "<p class='muted'>暂无行情序列</p>";
 
@@ -740,12 +775,15 @@
         const yMin = rawMin - padY;
         const yMax = rawMax + padY;
 
-        const W = 820, H = 290;
-        const padL = 56, padR = 24, padT = 20, padB = 30;
+        const W = Math.max(240, Math.floor(width));
+        const compact = W < 510;
+        const H = compact ? 232 : 286;
+        const padL = 12 + 7 * fmtPrice(yMax, symObj.symbol).length;
+        const padR = 18, padT = 17, padB = 30;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
         const histCount = hist.length;
-        const totalSlots = histCount - 1 + 20; // 左侧 60 日，右侧 20 日未来区
+        const totalSlots = histCount - 1 + 20;
 
         const xOf = (idx) => padL + (idx / totalSlots) * plotW;
         const yOf = (val) => padT + (1 - (val - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
@@ -783,41 +821,48 @@
         }
 
         const dotsHtml = futureNodes.map(({ h, pred }) => {
-          const cx = xOf(baseIdx + h).toFixed(1);
-          const cy = yOf(pred.target_ref_price).toFixed(1);
-          const isSel = h === state.horizon;
-          const color = pred.direction === "bullish" ? "var(--bull)" : "var(--bear)";
-          const r = isSel ? 5.5 : 4;
-          const labelY = Number(cy) > padT + 22 ? Number(cy) - 9 : Number(cy) + 15;
+          const cx = xOf(baseIdx + h);
+          const cy = yOf(pred.target_ref_price);
+          const selected = h === state.horizon;
+          const color = pred.expected_return > 0 ? "var(--bull)" : pred.expected_return < 0 ? "var(--bear)" : "var(--accent)";
           return `
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="var(--surface)" stroke-width="1.5" />
-            <text x="${cx}" y="${labelY}" text-anchor="middle" fill="${color}" font-size="11" font-weight="${isSel ? "700" : "600"}" font-family="var(--mono)">
-              T+${h} ${fmtPct(pred.expected_return, true, 1)}
-            </text>
+            <line x1="${cx}" x2="${cx}" y1="${cy}" y2="${H-padB}" stroke="var(--accent)" stroke-opacity="${selected ? .55 : .22}" stroke-dasharray="3 4"/>
+            ${selected ? `<circle cx="${cx}" cy="${cy}" r="10" fill="${color}" opacity=".18"/>` : ""}
+            <circle cx="${cx}" cy="${cy}" r="${selected ? 5.5 : 4}" fill="${color}" stroke="var(--surface)" stroke-width="2"/>
           `;
         }).join("");
 
+        // 周期只占用轴下空间。窄屏仅标注选中周期，三个数值始终在独立按钮中。
+        const mid = Math.floor(histCount / 2);
         const xTicks = [
-          { idx: 0, label: hist[0].day.slice(5) },
-          { idx: Math.floor(histCount / 2), label: hist[Math.floor(histCount / 2)].day.slice(5) },
-          { idx: baseIdx, label: hist[baseIdx].day.slice(5) + "(基准)" },
-          { idx: baseIdx + 10, label: "+10日" },
-          { idx: baseIdx + 20, label: "+20日" },
+          { idx: 0, label: hist[0].day.slice(5), anchor: "start" },
+          ...(!compact && histCount > 15 ? [{ idx: mid, label: hist[mid].day.slice(5) }] : []),
+          { idx: baseIdx, label: hist[baseIdx].day.slice(5) + " 基准", anchor: "end" },
+          ...futureNodes.filter(n => !compact || n.h === state.horizon)
+            .map(({h}) => ({idx: baseIdx+h, label: "T+"+h, selected: h === state.horizon})),
         ];
-        const xTicksHtml = xTicks.map((t) =>
-          `<text x="${xOf(t.idx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--mono)">${t.label}</text>`
+        const xTicksHtml = xTicks.map(t =>
+          `<text x="${xOf(t.idx)}" y="${H-8}" text-anchor="${t.anchor || "middle"}" fill="${t.selected ? "var(--accent)" : "var(--text-muted)"}" font-size="11" font-weight="${t.selected ? 700 : 500}" font-family="var(--mono)">${t.label}</text>`
         ).join("");
 
         return `
-          <svg class="forecast-svg" id="forecastSvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+          <svg class="forecast-svg" id="forecastSvg" viewBox="0 0 ${W} ${H}" data-left="${padL}" data-plot="${plotW}"
+               role="img" aria-label="${symObj.name} 近60日实际收盘、均线和未来20个交易日的预期收益路径">
+            <defs>
+              <linearGradient id="forecastBand">
+                <stop stop-color="var(--accent)" stop-opacity=".08"/>
+                <stop offset="1" stop-color="var(--accent)" stop-opacity=".24"/>
+              </linearGradient>
+            </defs>
             <rect x="${xBase.toFixed(1)}" y="${padT}" width="${(W - padR - xBase).toFixed(1)}" height="${plotH}" fill="var(--future-bg)" />
             ${gridHtml}
             <line x1="${xBase.toFixed(1)}" y1="${padT}" x2="${xBase.toFixed(1)}" y2="${H - padB}" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="4,3" />
             <path d="${ma60Path}" fill="none" stroke="#f59e0b" stroke-width="1.3" stroke-opacity="0.7" stroke-dasharray="4,3" />
             <path d="${ma20Path}" fill="none" stroke="#64748b" stroke-width="1.4" stroke-opacity="0.8" stroke-dasharray="3,2" />
-            <path d="${closePath}" fill="none" stroke="var(--text)" stroke-width="2" />
-            <polygon points="${bandPoly}" fill="var(--band-fill)" />
+            <path d="${closePath}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            <polygon points="${bandPoly}" fill="url(#forecastBand)" />
             <path d="${predPath}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="5,4" />
+            <circle cx="${xBase}" cy="${yOf(baseClose)}" r="3.5" fill="var(--text)" stroke="var(--surface)" stroke-width="1.5"/>
             ${dotsHtml}
             ${xTicksHtml}
             <line id="crosshairLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="var(--text-muted)" stroke-opacity="0" stroke-dasharray="2,2" />
@@ -834,13 +879,20 @@
         const hist = (symObj.series || []).slice(-60);
         const baseIdx = hist.length - 1;
         const totalSlots = baseIdx + 20;
-        const padL = 56, padR = 24, W = 820;
-        const plotW = W - padL - padR;
+        const W = svg.viewBox.baseVal.width;
+        const padL = Number(svg.dataset.left), plotW = Number(svg.dataset.plot);
+        const hint = readout.dataset.hint ||= readout.textContent;
+        readout.textContent = hint;
 
-        svg.addEventListener("mousemove", (ev) => {
+        svg.addEventListener("pointermove", (ev) => {
           const rect = svg.getBoundingClientRect();
           const relX = ((ev.clientX - rect.left) / rect.width) * W;
           const slot = Math.round(((relX - padL) / plotW) * totalSlots);
+          if (slot < 0 || slot > totalSlots) {
+            line.setAttribute("stroke-opacity", "0");
+            readout.textContent = hint;
+            return;
+          }
           if (slot >= 0 && slot <= baseIdx) {
             const p = hist[slot];
             const x = padL + (slot / totalSlots) * plotW;
@@ -861,9 +913,9 @@
             }
           }
         });
-        svg.addEventListener("mouseleave", () => {
+        svg.addEventListener("pointerleave", () => {
           line.setAttribute("stroke-opacity", "0");
-          readout.textContent = "提示：将鼠标移到图上可查看每日真实收盘、均线与未来各节点历史误差参考区间。";
+          readout.textContent = hint;
         });
       }
 
@@ -1016,8 +1068,17 @@
                 <span><i class="legend-dot" style="background:var(--band-fill);height:8px"></i>历史误差带(P20~P80)</span>
               </div>
             </div>
-            <div class="chart-readout" id="chartReadout">提示：将鼠标移到图上可查看每日真实收盘、均线与未来各节点历史误差参考区间。</div>
-            <div class="chart-wrap">${renderChartSVG(symObj)}</div>
+            <div class="forecast-strip" role="group" aria-label="切换预期收益周期">
+              ${[5,10,20].map(h => {
+                const p = symObj.latest[String(h)];
+                if (!p) return "<span>暂无预测</span>";
+                return `<button type="button" data-period="${h}" aria-pressed="${state.horizon===h}">
+                  T+${h} <strong class="${p.expected_return > 0 ? "bull" : p.expected_return < 0 ? "bear" : ""}">${fmtPct(p.expected_return,true,2)}</strong>
+                </button>`;
+              }).join("")}
+            </div>
+            <div class="chart-wrap" id="chartWrap"></div>
+            <div class="chart-readout" id="chartReadout">${symObj.latest_day} 收盘 ${fmtPrice(symObj.latest_price,symObj.symbol)} · T+${hk} 参考价 ${fmtPrice(curPred?.target_ref_price,symObj.symbol)} · P20–P80 ${fmtPrice(curPred?.p20_price,symObj.symbol)} ~ ${fmtPrice(curPred?.p80_price,symObj.symbol)}</div>
           </div>
 
           <div class="horizon-cards">${horizonCardsHtml}</div>
@@ -1049,7 +1110,23 @@
             renderDetail();
           });
         }
-        attachChartHover(symObj);
+        document.querySelectorAll(".forecast-strip button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const period = btn.dataset.period;
+            document.querySelector(`button[data-horizon="${period}"]`).click();
+            document.querySelector(`button[data-period="${period}"]`).focus({preventScroll:true});
+          });
+        });
+        chartObserver?.disconnect();
+        const wrap = document.getElementById("chartWrap");
+        let drawnWidth = 0;
+        chartObserver = new ResizeObserver(() => {
+          if (drawnWidth === wrap.clientWidth || !wrap.isConnected) return;
+          drawnWidth = wrap.clientWidth;
+          wrap.innerHTML = renderChartSVG(symObj, drawnWidth);
+          attachChartHover(symObj);
+        });
+        chartObserver.observe(wrap);
       }
 
       function renderAll() {

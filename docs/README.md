@@ -4,6 +4,8 @@
 
 ## 核心文档
 
+[看板使用说明](../README.md#看懂三个结果) · 走势图支持切换预测周期及查看参考区间。
+
 - [预测可信度、候选门槛与离线复现](research/forecast-trust.md)
 
 - [指数与基金自动预测台账](research/index-fund-forecast-hub.md)：跨市场指数与场内外基金的数据口径、无未来函数对齐规则、多年盲测底牌与 GitHub 定时更新流程。
