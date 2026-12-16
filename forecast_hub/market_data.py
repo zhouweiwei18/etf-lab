@@ -58,6 +58,9 @@ DEFAULT_MACRO_SPECS: tuple[AssetSpec, ...] = (
     AssetSpec("MACRO.TNX", "10年美债收益率", "macro", "US", "^TNX"),
     AssetSpec("MACRO.USDCNY", "美元兑人民币", "macro", "US", "CNY=X"),
     AssetSpec("MACRO.GOLD", "COMEX黄金", "macro", "US", "GC=F"),
+    AssetSpec("MACRO.HYG", "高收益债ETF", "macro", "US", "HYG"),
+    AssetSpec("MACRO.IEF", "7-10年美债ETF", "macro", "US", "IEF"),
+    AssetSpec("MACRO.VIX3M", "3个月VIX", "macro", "US", "^VIX3M"),
 )
 
 DEFAULT_WATCHLIST_PATH = Path(__file__).resolve().parent / "watchlist.json"

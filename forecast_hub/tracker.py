@@ -22,10 +22,25 @@ from .evaluation import FREQUENCY, MODEL_VERSION, live_review
 from .backtest import evaluate_symbol_horizon
 from .market_data import AssetSpec, NEW_YORK, SHANGHAI, align_context_index
 from .predictor import HORIZONS, predict_series
+from .v2 import (
+    V2_MODEL_VERSION,
+    VOL_RISK_HORIZONS,
+    VOL_RISK_VERSION,
+    calc_vol_risk_live_stats,
+    load_or_update_vol_risk_audit,
+    load_vol_risk_records,
+    make_v2_direction,
+    predict_vol_risk_series,
+    save_vol_risk_records,
+    settle_vol_risk_records,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RECORDS_PATH = ROOT / "forecast_hub" / "records" / "forecasts.jsonl"
+DEFAULT_V2_RECORDS_PATH = ROOT / "forecast_hub" / "records" / "forecasts_v2.jsonl"
+DEFAULT_VOL_RISK_RECORDS_PATH = ROOT / "forecast_hub" / "records" / "vol_risk.jsonl"
 DEFAULT_AUDIT_PATH = ROOT / "forecast_hub" / "records" / "blind_audit_summary.json"
+DEFAULT_VOL_RISK_AUDIT_PATH = ROOT / "forecast_hub" / "records" / "vol_risk_audit.json"
 DEFAULT_RAW_BACKTEST_PATH = ROOT / "data" / "forecast_hub_cache" / "blind_test_results.json"
 DEFAULT_SITE_DIR = ROOT / "data" / "forecast_hub_site"
 TEMPLATE_INDEX_HTML = ROOT / "site" / "index.html"
@@ -449,15 +464,28 @@ def update_and_export(
     data: dict[str, list[dict]],
     *,
     records_path: Path = DEFAULT_RECORDS_PATH,
+    v2_records_path: Path | None = None,
+    vol_risk_records_path: Path | None = None,
     audit_path: Path = DEFAULT_AUDIT_PATH,
+    vol_risk_audit_path: Path | None = None,
     raw_backtest_path: Path = DEFAULT_RAW_BACKTEST_PATH,
     site_dir: Path = DEFAULT_SITE_DIR,
     rebuild_audit: bool = False,
     now_utc: datetime | None = None,
 ) -> dict:
-    """执行：1) 结算到期台账 2) 计算最新预测并幂等冻结 3) 生成盲测底牌 4) 导出静态看板数据。"""
+    """执行：1) 结算到期台账 2) 计算最新预测与波动风险并幂等冻结 3) 生成盲测底牌 4) 导出静态看板数据。"""
     fixed_time = now_utc
     now_utc = now_utc or datetime.now(SHANGHAI)
+    v2_records_path = v2_records_path or (
+        DEFAULT_V2_RECORDS_PATH if records_path == DEFAULT_RECORDS_PATH else records_path.with_name("forecasts_v2.jsonl")
+    )
+    vol_risk_records_path = vol_risk_records_path or (
+        DEFAULT_VOL_RISK_RECORDS_PATH
+        if records_path == DEFAULT_RECORDS_PATH else records_path.with_name("vol_risk.jsonl")
+    )
+    vol_risk_audit_path = vol_risk_audit_path or (
+        DEFAULT_VOL_RISK_AUDIT_PATH if audit_path == DEFAULT_AUDIT_PATH else audit_path.with_name("vol_risk_audit.json")
+    )
 
     for spec in targets:
         series = data.get(spec.symbol, [])
@@ -465,15 +493,25 @@ def update_and_export(
                 or any(not math.isfinite(r["adjusted_close"]) or r["adjusted_close"] <= 0 for r in series)):
             raise ValueError(f"{spec.symbol} 行情缺失、乱序或无效，停止冻结")
     records = load_records(records_path)
+    v2_records = load_records(v2_records_path)
+    vol_records = load_vol_risk_records(vol_risk_records_path)
     for spec in targets:
         latest_day = data[spec.symbol][-1]["day"]
-        frozen_days = [r["base_day"] for r in records if r["symbol"] == spec.symbol and r["source"] == "quant"]
+        frozen_days = [
+            r["base_day"]
+            for r in (*records, *v2_records, *vol_records)
+            if r["symbol"] == spec.symbol and r.get("source") in ("quant", "volrisk")
+        ]
         if frozen_days and latest_day < max(frozen_days):
             raise ValueError(
                 f"{spec.symbol} 最新行情日 {latest_day} 早于台账已冻结日 {max(frozen_days)}，疑似数据源回退，停止冻结"
             )
     settled_n = settle_records(records, data, now_utc=now_utc)
+    v2_settled_n = settle_records(v2_records, data, now_utc=now_utc)
+    vol_settled_n = settle_vol_risk_records(vol_records, data, now_utc=now_utc)
     records_by_id = {r["id"]: r for r in records}
+    v2_by_id = {r["id"]: r for r in v2_records}
+    vol_by_id = {r["id"]: r for r in vol_records}
 
     audit = load_or_update_blind_audit(
         targets,
@@ -482,13 +520,25 @@ def update_and_export(
         raw_backtest_path=raw_backtest_path,
         rebuild=rebuild_audit,
     )
+    vol_audit = load_or_update_vol_risk_audit(
+        targets,
+        data,
+        audit_path=vol_risk_audit_path,
+        rebuild=rebuild_audit,
+    )
 
     plans = annual_plans(targets, data, records_path.with_name("annual_selection.json"))
     new_frozen = 0
+    v2_new_frozen = 0
+    vol_new_frozen = 0
     per_symbol_latest: dict[str, dict[int, dict]] = {}
+    per_symbol_v2_latest: dict[str, dict[int, dict]] = {}
+    per_symbol_vol_latest: dict[str, dict[int, dict]] = {}
     for spec in targets:
         computed = compute_recent_and_latest(spec, data)
         per_symbol_latest[spec.symbol] = computed
+        per_symbol_v2_latest[spec.symbol] = {}
+        per_symbol_vol_latest[spec.symbol] = {}
         rows = data[spec.symbol]
         base_row = rows[-1]
         base_day = base_row["day"]
@@ -501,6 +551,46 @@ def update_and_export(
             if item is None:
                 continue
             lat = item["latest"]
+            v2_dir = make_v2_direction(spec, lat, h)
+            per_symbol_v2_latest[spec.symbol][h] = v2_dir
+
+            v2_id = f"{spec.symbol}:{base_day}:T{h}:quant:{V2_MODEL_VERSION}"
+            if v2_id not in v2_by_id:
+                v2_rec = {
+                    "id": v2_id,
+                    "symbol": spec.symbol,
+                    "name": spec.name,
+                    "asset_type": spec.asset_type,
+                    "market": spec.market,
+                    "base_day": base_day,
+                    "base_price": float(base_row["close"]),
+                    "base_adjusted_price": float(base_row["adjusted_close"]),
+                    "horizon": h,
+                    "source": "quant",
+                    "model_version": V2_MODEL_VERSION,
+                    "generated_at": now_iso,
+                    "late": late,
+                    "up_probability": v2_dir["up_probability"],
+                    "expected_return": v2_dir["expected_return"],
+                    "target_ref_price": round(float(base_row["close"]) * (1.0 + v2_dir["expected_return"]), 6),
+                    "direction": v2_dir["direction"],
+                    "conviction": v2_dir["conviction"],
+                    "tier": v2_dir["tier"],
+                    "signal_mode": v2_dir["signal_mode"],
+                    "shrink_k": v2_dir["shrink_k"],
+                    "comparisons": {"frequency": lat["comparisons"]["frequency"]},
+                    "audit_signature": audit["manifest"]["signature"],
+                    "status": "pending",
+                    "target_day": None,
+                    "actual_price": None,
+                    "actual_return": None,
+                    "hit": None,
+                    "settled_at": None,
+                }
+                v2_records.append(v2_rec)
+                v2_by_id[v2_id] = v2_rec
+                v2_new_frozen += 1
+
             rec_id = f"{spec.symbol}:{base_day}:T{h}:quant:{MODEL_VERSION}"
             if rec_id not in records_by_id:
                 plan = plans[spec.symbol][str(h)]
@@ -542,6 +632,44 @@ def update_and_export(
                 records.append(rec)
                 records_by_id[rec_id] = rec
                 new_frozen += 1
+
+        # 未来 10/20 日波动风险预警冻结
+        for h in VOL_RISK_HORIZONS:
+            v_preds = predict_vol_risk_series(spec, rows, data, h, [len(rows) - 1])
+            if not v_preds:
+                continue
+            v_lat = v_preds[-1]
+            per_symbol_vol_latest[spec.symbol][h] = v_lat
+            vol_id = f"{spec.symbol}:{base_day}:T{h}:volrisk:{VOL_RISK_VERSION}"
+            if vol_id not in vol_by_id:
+                v_rec = {
+                    "id": vol_id,
+                    "symbol": spec.symbol,
+                    "name": spec.name,
+                    "asset_type": spec.asset_type,
+                    "market": spec.market,
+                    "base_day": base_day,
+                    "horizon": h,
+                    "source": "volrisk",
+                    "model_version": VOL_RISK_VERSION,
+                    "generated_at": now_iso,
+                    "late": late,
+                    "high_vol_prob": v_lat["high_vol_prob"],
+                    "base_rate": v_lat["base_rate"],
+                    "risk_level": v_lat["risk_level"],
+                    "current_vol_20": v_lat["current_vol_20"],
+                    "baseline_median_vol": v_lat["baseline_median_vol"],
+                    "status": "pending",
+                    "target_day": None,
+                    "actual_vol": None,
+                    "actual_high_vol": None,
+                    "actual_return": None,
+                    "hit": None,
+                    "settled_at": None,
+                }
+                vol_records.append(v_rec)
+                vol_by_id[vol_id] = v_rec
+                vol_new_frozen += 1
 
         # 可选独立大模型研判
         llm_recs = maybe_run_llm_forecast(spec, data, records_by_id, now_utc=fixed_time)
@@ -630,6 +758,60 @@ def update_and_export(
             for h in HORIZONS
         }
 
+        sym_v2_all = [r for r in v2_records if r["symbol"] == spec.symbol]
+        sym_v2_all.sort(key=lambda x: (x["base_day"], x["horizon"], x["generated_at"]), reverse=True)
+        latest_v2_by_h: dict[str, dict] = {}
+        v2_comp = per_symbol_v2_latest.get(spec.symbol) or {}
+        for h in HORIZONS:
+            hk = str(h)
+            v2_id = f"{spec.symbol}:{rows[-1]['day']}:T{h}:quant:{V2_MODEL_VERSION}"
+            f_v2 = v2_by_id.get(v2_id)
+            c_v2 = v2_comp.get(h)
+            if f_v2 or c_v2:
+                src = f_v2 or c_v2
+                latest_v2_by_h[hk] = {
+                    "base_day": rows[-1]["day"],
+                    "up_probability": src["up_probability"],
+                    "expected_return": src["expected_return"],
+                    "target_ref_price": round(base_close * (1.0 + src["expected_return"]), 4),
+                    "direction": src["direction"],
+                    "tier": src["tier"],
+                    "conviction": src["conviction"],
+                    "signal_mode": src["signal_mode"],
+                    "shrink_k": src["shrink_k"],
+                    "late": src.get("late", False),
+                }
+        v2_live_stats = {
+            str(h): _calc_live_stats([r for r in sym_v2_all if int(r["horizon"]) == h and r.get("late") is False])
+            for h in HORIZONS
+        }
+
+        sym_vol_all = [r for r in vol_records if r["symbol"] == spec.symbol]
+        sym_vol_all.sort(key=lambda x: (x["base_day"], x["horizon"], x["generated_at"]), reverse=True)
+        vol_latest_by_h: dict[str, dict] = {}
+        vol_comp = per_symbol_vol_latest.get(spec.symbol) or {}
+        sym_vol_audit = (vol_audit.get("symbols") or {}).get(spec.symbol) or {}
+        for h in VOL_RISK_HORIZONS:
+            hk = str(h)
+            vid = f"{spec.symbol}:{rows[-1]['day']}:T{h}:volrisk:{VOL_RISK_VERSION}"
+            f_vol = vol_by_id.get(vid)
+            c_vol = vol_comp.get(h)
+            if f_vol or c_vol:
+                src = f_vol or c_vol
+                vol_latest_by_h[hk] = {
+                    "base_day": rows[-1]["day"],
+                    "high_vol_prob": src["high_vol_prob"],
+                    "base_rate": src["base_rate"],
+                    "risk_level": src["risk_level"],
+                    "current_vol_20": src["current_vol_20"],
+                    "baseline_median_vol": src["baseline_median_vol"],
+                    "late": src.get("late", False),
+                }
+        vol_live_stats = {
+            str(h): calc_vol_risk_live_stats([r for r in sym_vol_all if int(r["horizon"]) == h])
+            for h in VOL_RISK_HORIZONS
+        }
+
         symbol_bundles.append({
             "symbol": spec.symbol,
             "name": spec.name,
@@ -642,20 +824,36 @@ def update_and_export(
             "history_count": len(rows),
             "series": series,
             "latest": latest_by_h,
+            "latest_v2": latest_v2_by_h,
             "audit": audit_by_h,
             "live_stats": live_stats_by_h,
+            "v2_live_stats": v2_live_stats,
             "live_records": [{k: v for k, v in r.items() if k not in ("reason", "experts",
                                                                    "audit_signature")} for r in sym_live_all],
             "missing_days": missing,
             "selection": plans[spec.symbol],
             "review": {str(h): live_review(sym_live_all, h) for h in HORIZONS},
+            "vol_risk": {
+                "latest": vol_latest_by_h,
+                "audit": sym_vol_audit,
+                "live_stats": vol_live_stats,
+                "live_records": sym_vol_all,
+            },
         })
 
     quant_all = [r for r in records if r["source"] == "quant" and r["model_version"] == MODEL_VERSION and r.get("late") is False]
+    v2_all = [r for r in v2_records if r["source"] == "quant" and r["model_version"] == V2_MODEL_VERSION and r.get("late") is False]
     llm_all = [r for r in records if r["source"] == "llm"]
+    high_vol_alerts = sum(
+        1 for s in symbol_bundles
+        if (s["vol_risk"]["latest"].get("10") or {}).get("risk_level") == "high"
+        or (s["vol_risk"]["latest"].get("20") or {}).get("risk_level") == "high"
+    )
     bundle = {
         "generated_at": (fixed_time or datetime.now(SHANGHAI)).astimezone(SHANGHAI).isoformat(timespec="seconds"),
         "model_version": MODEL_VERSION,
+        "v2_model_version": V2_MODEL_VERSION,
+        "vol_risk_version": VOL_RISK_VERSION,
         "llm_enabled": bool(os.getenv("FORECAST_LLM_API_KEY", "").strip()),
         "summary": {
             "watchlist_count": len(symbol_bundles),
@@ -663,6 +861,22 @@ def update_and_export(
             "newly_settled": settled_n,
             "quant_live": _calc_live_stats(quant_all),
             "by_horizon": {str(h): _calc_live_stats([r for r in quant_all if r["horizon"] == h]) for h in HORIZONS},
+            "v2_live": {
+                "new_frozen": v2_new_frozen,
+                "newly_settled": v2_settled_n,
+                "overall": _calc_live_stats(v2_all),
+                "by_horizon": {str(h): _calc_live_stats([r for r in v2_all if r["horizon"] == h]) for h in HORIZONS},
+            },
+            "vol_risk_summary": {
+                "new_frozen": vol_new_frozen,
+                "newly_settled": vol_settled_n,
+                "high_alert_symbols": high_vol_alerts,
+                "overall": calc_vol_risk_live_stats(vol_records),
+                "by_horizon": {
+                    str(h): calc_vol_risk_live_stats([r for r in vol_records if int(r["horizon"]) == h])
+                    for h in VOL_RISK_HORIZONS
+                },
+            },
             "llm_live": {m: _calc_live_stats([r for r in llm_all if r["model_version"] == m and r.get("late") is False])
                          for m in sorted({r["model_version"] for r in llm_all})},
         },
@@ -675,6 +889,8 @@ def update_and_export(
     (site_dir / "review.md").write_text(make_review(bundle), encoding="utf-8")
     json_str = json.dumps(bundle, ensure_ascii=False, indent=2, allow_nan=False)
     save_records(records, records_path)
+    save_records(v2_records, v2_records_path)
+    save_vol_risk_records(vol_records, vol_risk_records_path)
     (site_dir / "dashboard_data.json").write_text(json_str, encoding="utf-8")
     (site_dir / "dashboard_data.js").write_text(
         f"window.FORECAST_HUB_DATA = {json.dumps(bundle, ensure_ascii=False)};\n",

@@ -16,7 +16,7 @@ def digest(obj):
 def signature(targets):
     return digest(dict(specs=[asdict(s) for s in targets], step=2,
                        sources={file: sha256(Path(__file__).with_name(file).read_bytes()).hexdigest()
-                                for file in ("predictor.py", "market_data.py", "backtest.py", "evaluation.py", "regime.py")}))
+                                for file in ("predictor.py", "market_data.py", "backtest.py", "evaluation.py", "regime.py", "v2.py")}))
 
 
 def manifest(targets, data):

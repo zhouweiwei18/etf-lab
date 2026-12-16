@@ -645,6 +645,18 @@
         return Number(val).toFixed(digits);
       }
 
+      const RISK_LABELS = {
+        high: "高波警戒",
+        watch: "波动升温",
+        calm: "波动平稳",
+      };
+
+      function volRiskBadgeHtml(vr) {
+        if (!vr || !vr.risk_level) return "";
+        const cls = vr.risk_level === "high" ? "badge-bull" : (vr.risk_level === "watch" ? "badge-warn" : "badge-bear");
+        return `<span class="badge ${cls}">${RISK_LABELS[vr.risk_level] || vr.risk_level} ${fmtProb(vr.high_vol_prob)}</span>`;
+      }
+
       function tierBadgeHtml(pred) {
         if (!pred) return `<span class="badge badge-abstain">暂无</span>`;
         if ((pred.direction === "bullish" ? 1 : -1) * pred.expected_return < 0) {
@@ -702,9 +714,9 @@
             <div class="kpi-sub">${count} 条同日配对 · 排除迟发</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">近期预测有改善吗？</div>
+            <div class="kpi-label">近期预测与波动风险</div>
             <div class="kpi-value">${ready ? good + " / " + ready + " 只改善" : "样本不足"}</div>
-            <div class="kpi-sub">每只比较前后两组 20 个非重叠窗口</div>
+            <div class="kpi-sub">高波警戒 ${state.data.summary.vol_risk_summary ? state.data.summary.vol_risk_summary.high_alert_symbols : 0} 只 · v2 并行校准</div>
           </div>
         `;
       }
@@ -734,6 +746,7 @@
             </div>
             <div class="wc-mid">
               ${tierBadgeHtml(pred)}
+              ${volRiskBadgeHtml(s.vol_risk && s.vol_risk.latest && s.vol_risk.latest[state.horizon === 20 ? "20" : "10"])}
               ${reliabilityBadgeHtml(audit)}
             </div>
             <div class="wc-bar-wrap">
@@ -988,8 +1001,84 @@
           `;
         }).join("");
 
+        const vrObj = symObj.vol_risk || {};
+        const vrCardsHtml = ["10", "20"].map((vh) => {
+          const vlat = (vrObj.latest || {})[vh];
+          const vaud = (vrObj.audit || {})[vh];
+          const v2 = (symObj.latest_v2 || {})[vh];
+          const v2Txt = !v2 ? "—" : (v2.signal_mode === "abstain_no_edge"
+            ? `v2 诚实观望（无显著方向优势 · 频率 ${fmtProb(v2.up_probability)}）`
+            : `v2 校准：${v2.direction === "bullish" ? "偏涨" : "偏跌"} ${fmtProb(v2.direction === "bullish" ? v2.up_probability : 1 - v2.up_probability)}（${TIER_LABELS[v2.tier] || v2.tier}）`);
+          if (!vlat) return `<div class="h-card"><div class="h-title">T+${vh} 波动风险</div><p class="muted">暂无数据</p></div>`;
+          const mddTxt = vaud && vaud.bh_mdd != null && vaud.sig_mdd != null
+            ? `控仓回撤 ${fmtPct(vaud.bh_mdd, false, 1)} → ${fmtPct(vaud.sig_mdd, false, 1)}`
+            : "—";
+          return `
+            <div class="h-card ${Number(vh) === state.horizon ? "active" : ""}">
+              <div class="h-top">
+                <span class="h-title">未来 ${vh} 日波动风险</span>
+                ${volRiskBadgeHtml(vlat)}
+              </div>
+              <div class="h-meta" style="margin-top:4px">当前20日年化波动 <strong>${fmtPct(vlat.current_vol_20, false, 1)}</strong> · 近一年中位 ${fmtPct(vlat.baseline_median_vol, false, 1)}</div>
+              <div class="h-meta">盲测 AUC ${vaud && vaud.non_overlap_auc != null ? vaud.non_overlap_auc.toFixed(3) : "—"} · BSS ${vaud ? fmtPct(vaud.bss, true, 1) : "—"} · ${mddTxt}</div>
+              <div class="h-meta" style="margin-top:4px">${v2Txt}</div>
+            </div>
+          `;
+        }).join("");
+        const v2Cur = (symObj.latest_v2 || {})[hk];
+        const v2SummaryBanner = v2Cur
+          ? (v2Cur.signal_mode === "abstain_no_edge"
+              ? `T+${hk} v2 校准：该标的现有价量特征未证实方向超额，诚实观望（历史频率 ${fmtProb(v2Cur.up_probability)}）`
+              : `T+${hk} v2 校准（收缩系数 ${v2Cur.shrink_k}）：${v2Cur.direction === "bullish" ? "偏涨" : "偏跌"} ${fmtProb(v2Cur.direction === "bullish" ? v2Cur.up_probability : 1 - v2Cur.up_probability)} · ${TIER_LABELS[v2Cur.tier] || v2Cur.tier}`)
+          : "";
+
         let tabBodyHtml = "";
-        if (state.activeTab === "live") {
+        if (state.activeTab === "vol") {
+          const vhKey = state.horizon === 20 ? "20" : "10";
+          const vrRecs = (vrObj.live_records || []).filter((r) => String(r.horizon) === vhKey);
+          const vrAudit = (vrObj.audit || {})[vhKey] || {};
+          const vrStat = (vrObj.live_stats || {})[vhKey] || {};
+          const vrOos = vrAudit.recent_oos || [];
+          const vrRowsHtml = vrRecs.length ? vrRecs.map((r) => `
+            <tr>
+              <td>${r.base_day}</td>
+              <td>T+${r.horizon}</td>
+              <td>${r.late ? `<span class="badge badge-warn">迟发补录</span>` : `<span class="badge badge-info">收盘冻结</span>`}</td>
+              <td>${volRiskBadgeHtml(r)}</td>
+              <td class="num">${fmtPct(r.current_vol_20, false, 1)} / ${fmtPct(r.baseline_median_vol, false, 1)}</td>
+              <td>${r.target_day || "待到期"}</td>
+              <td class="num">${r.actual_vol !== null ? fmtPct(r.actual_vol, false, 1) : "—"}</td>
+              <td>${r.hit === 1 ? `<span class="badge badge-bull">命中</span>` : (r.hit === 0 ? `<span class="badge badge-bear">未中</span>` : `<span class="muted">等待中</span>`)}</td>
+            </tr>
+          `).join("") : vrOos.map((r) => `
+            <tr>
+              <td>${r.base_day}</td>
+              <td>T+${vhKey} (回放)</td>
+              <td><span class="badge badge-abstain">样本外</span></td>
+              <td>${volRiskBadgeHtml(r)}</td>
+              <td class="num">${fmtPct(r.current_vol_20, false, 1)} / ${fmtPct(r.baseline_median_vol, false, 1)}</td>
+              <td>${r.target_day}</td>
+              <td class="num">${fmtPct(r.actual_vol, false, 1)}</td>
+              <td>${r.hit === 1 ? `<span class="badge badge-bull">命中</span>` : `<span class="badge badge-bear">未中</span>`}</td>
+            </tr>
+          `).join("");
+
+          tabBodyHtml = `
+            <div class="audit-metrics">
+              <div class="am-box"><div class="am-label">实盘波动冻结 (T+${vhKey})</div><div class="am-val">${vrStat.total || 0}</div><div class="am-sub">已结算 ${vrStat.settled || 0} · 命中 ${vrStat.hit_rate != null ? fmtProb(vrStat.hit_rate) : "—"}</div></div>
+              <div class="am-box"><div class="am-label">样本外非重叠 AUC</div><div class="am-val">${vrAudit.non_overlap_auc != null ? vrAudit.non_overlap_auc.toFixed(3) : "—"}</div><div class="am-sub">${vrAudit.non_overlap_samples || 0} 个非重叠窗口</div></div>
+              <div class="am-box"><div class="am-label">高波概率误差改善 BSS</div><div class="am-val">${fmtPct(vrAudit.bss, true, 1)}</div><div class="am-sub">高波基准率 ${fmtProb(vrAudit.base_rate)}</div></div>
+              <div class="am-box"><div class="am-label">高波警戒命中率</div><div class="am-val">${fmtProb(vrAudit.high_warn_prec)}</div><div class="am-sub">触发占比 ${fmtProb(vrAudit.high_warn_rate)}</div></div>
+              <div class="am-box"><div class="am-label">警戒减半仓位回撤</div><div class="am-val">${vrAudit.sig_mdd != null ? fmtPct(vrAudit.sig_mdd, false, 1) : "—"}</div><div class="am-sub">满仓 ${vrAudit.bh_mdd != null ? fmtPct(vrAudit.bh_mdd, false, 1) : "—"} · 年化 ${fmtPct(vrAudit.bh_ann, true, 1)}→${fmtPct(vrAudit.sig_ann, true, 1)}</div></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>基准日</th><th>周期</th><th>来源</th><th>预警级别</th><th class="num">20日波动/中位数</th><th>到期日</th><th class="num">实际波动</th><th>结果</th></tr></thead>
+                <tbody>${vrRowsHtml || '<tr><td colspan="8" class="muted" style="text-align:center;padding:18px">暂无波动风险记录</td></tr>'}</tbody>
+              </table>
+            </div>
+          `;
+        } else if (state.activeTab === "live") {
           const rows = (symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon);
           const rowsHtml = rows.length ? rows.map((r) => `
             <tr>
@@ -1100,10 +1189,19 @@
           <div class="horizon-cards">${horizonCardsHtml}</div>
 
           <div class="card">
+            <div class="chart-head">
+              <h3>v2 波动风险预警与校准对照（实用风控层）</h3>
+              <span class="muted" style="font-size:12px">${v2SummaryBanner}</span>
+            </div>
+            <div class="horizon-cards" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0">${vrCardsHtml}</div>
+          </div>
+
+          <div class="card">
             <div class="tabs-bar">
               <div class="segmented" role="tablist">
                 <button type="button" id="tabAuditBtn" class="${state.activeTab === "audit" ? "active" : ""}">历史回放与对照</button>
                 <button type="button" id="tabLiveBtn" class="${state.activeTab === "live" ? "active" : ""}">每日预测与结果 (${(symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon).length})</button>
+                <button type="button" id="tabVolBtn" class="${state.activeTab === "vol" ? "active" : ""}">波动风险台账 (${(vrObj.live_records || []).length})</button>
               </div>
             </div>
             ${compare}
@@ -1117,6 +1215,10 @@
         });
         document.getElementById("tabLiveBtn").addEventListener("click", () => {
           state.activeTab = "live";
+          renderDetail();
+        });
+        document.getElementById("tabVolBtn").addEventListener("click", () => {
+          state.activeTab = "vol";
           renderDetail();
         });
         const chk = document.getElementById("onlyHighChk");

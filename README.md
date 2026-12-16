@@ -12,7 +12,7 @@
 - **到期对错**　默认展示每日预测与结果。迟发单列，按时冻结、已到期的正式模型才计分。
 - **能力变化**　展开预测能力对照，看同日基准和概率误差。按标的比较前后各 20 个非重叠窗口，证据不足时不判进步。可下载滚动复盘。
 
-应用版本 v0.9.0。修复美股盘后对账期行情日期回退问题，并新增 6 维低方差周期正则与下跌感知年度软集成（`adaptive-v2`）。展开「预测能力对照」查看[选模结果与历史测试](docs/research/annual-selection.md)。正式预测仍用 `forecasthub-v1`。详见[评估与复现](docs/research/forecast-trust.md)。
+应用版本 v1.0.0。新增 **未来 10/20 日波动风险预警 (`volrisk-v1`)** 与并行校准方向 **`forecasthub-v2`**（A 股宽基与黄金按实证收缩校准，美股与科创50 诚实观望）。详见[实证与波动风险报告](docs/research/v2-vol-risk.md)、[年度选模测试](docs/research/annual-selection.md)与[评估与复现](docs/research/forecast-trust.md)。正式方向台账仍保留 `forecasthub-v1` 不变。
 
 ## 默认跟踪标的
 

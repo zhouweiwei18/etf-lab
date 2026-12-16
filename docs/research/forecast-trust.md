@@ -1,6 +1,6 @@
 # 预测可信度与复盘
 
-应用 v0.9.0 沿用正式模型 `forecasthub-v1`。GitHub Actions 运行，Pages 展示。不依赖 Dot，也不需要另设 Sites 数据库。主台账只保存新预测和到期结算。修改已冻结字段、删除记录、重复 ID 或改写已结算记录会被写入校验拒绝；若最新行情日早于台账已冻结日（例如上游接口对账期缺失最新收盘价导致日期回退），也会直接阻断冻结以保护台账。Git 仓库仍需要自行保护写权限。
+应用 v1.0.0 沿用正式模型 `forecasthub-v1`，并新增 `forecasthub-v2`（[forecasts_v2.jsonl](../../forecast_hub/records/forecasts_v2.jsonl)）与 `volrisk-v1`（[vol_risk.jsonl](../../forecast_hub/records/vol_risk.jsonl)）两条独立不可篡改并行台账。GitHub Actions 运行，Pages 展示。不依赖 Dot，也不需要另设 Sites 数据库。修改已冻结字段、删除记录、重复 ID 或改写已结算记录会被写入校验拒绝；若最新行情日早于台账已冻结日（例如上游接口对账期缺失最新收盘价导致日期回退），也会直接阻断冻结以保护台账。Git 仓库仍需要自行保护写权限。
 
 ## 今天怎样判断涨跌
 

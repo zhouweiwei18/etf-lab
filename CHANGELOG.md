@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.0.0 · 2026-12-16
+
+- **新增波动风险预警 (`volrisk-v1`)**：接入 `MACRO.HYG`、`MACRO.IEF`、`MACRO.VIX3M` 免费宏观序列，在 [v2.py](forecast_hub/v2.py) 中基于 7 维因果特征与有效样本加权逻辑回归预测未来 10/20 日是否进入高波动状态，并落地独立不可篡改台账 `forecast_hub/records/vol_risk.jsonl` 与盲测底牌 `vol_risk_audit.json`（2018–2026 全部 16 组 BSS 为正，非重叠 AUC `0.604~0.840`，高波警戒命中率 `74.9%~87.8%`）。
+- **并行校准方向 (`forecasthub-v2`)**：在不改变 `forecasthub-v1` 与 `forecasts.jsonl` 的前提下，新增 `forecasts_v2.jsonl` 并行冻结校准后方向——A 股宽基与黄金按 `<=2024` 实证收缩系数（`0.25` / 黄金 T+20 `0.50`）降虚高置信，美股与科创50诚实输出 `abstain` 观望。
+- **看板与自动更新**：[site/index.html](site/index.html) 新增卡片波动风险徽章、实用风控对照卡片与「波动风险台账」标签页；工作流自动纳入 `forecasts_v2.jsonl`、`vol_risk.jsonl` 与 `vol_risk_audit.json`。详见[实证报告](docs/research/v2-vol-risk.md)。
+
 ## v0.9.0 · 2026-12-16
 
 - **修复美股行情日期回退**：`parse_yahoo_chart_json` 在 Yahoo Finance 盘后对账窗口 `quote.close=None` 时，经收盘时区与时段校验后从 `meta.regularMarketPrice` 恢复官方收盘价（覆盖 `US.NDX` / `US.SPX` 等）；并在 `tracker.update_and_export` 增加台账最新冻结日回退硬拦截，保留历史台账不可篡改。

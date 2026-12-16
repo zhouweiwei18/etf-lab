@@ -37,8 +37,41 @@ def make_review(bundle):
                 if metrics.get("review"):
                     issues.append(f"{sym} T+{h} {name} 通过前瞻初筛，需复核，正式版本未改变")
     lines += ["", "## 需关注", "", *(f"- {item}" for item in issues or ["暂无触发项，样本不足不代表已验证"])]
+    lines.extend(["", *vol_risk_report(bundle["symbols"])])
     lines.extend(["", *selection_report(bundle["symbols"])])
     return "\n".join(lines) + "\n"
+
+
+def vol_risk_report(symbols):
+    """汇总未来 10/20 日波动风险预警与 forecasthub-v2 校准方向。"""
+    level_zh = {"high": "高波警戒", "watch": "波动升温", "calm": "波动平稳"}
+    lines = ["## 波动风险预警 (volrisk-v1) 与 v2 校准方向", "",
+             "|标的|周期|当前波动风险|高波概率|年化20日/中位数|盲测 AUC / BSS|控仓回撤|v2 校准方向|",
+             "|---|---|---|---|---|---|---|---|"]
+    for s in symbols:
+        vr = s.get("vol_risk") or {}
+        for h in ("10", "20"):
+            lat = (vr.get("latest") or {}).get(h) or {}
+            aud = (vr.get("audit") or {}).get(h) or {}
+            v2 = (s.get("latest_v2") or {}).get(h) or {}
+            lvl = level_zh.get(lat.get("risk_level"), "—")
+            prob = f'{lat["high_vol_prob"]:.1%}' if lat.get("high_vol_prob") is not None else "—"
+            vols = (f'{lat["current_vol_20"]:.1%} / {lat["baseline_median_vol"]:.1%}'
+                    if lat.get("current_vol_20") is not None else "—")
+            auc = f'{aud["non_overlap_auc"]:.3f}' if aud.get("non_overlap_auc") is not None else "—"
+            bss = f'{aud["bss"]:+.3f}' if aud.get("bss") is not None else "—"
+            mdd = (f'{aud["bh_mdd"]:.1%}→{aud["sig_mdd"]:.1%}'
+                   if aud.get("bh_mdd") is not None and aud.get("sig_mdd") is not None else "—")
+            if v2.get("signal_mode") == "abstain_no_edge":
+                v2_txt = "无方向优势 · 观望"
+            elif v2:
+                d_zh = "偏涨" if v2["direction"] == "bullish" else "偏跌"
+                p_dir = v2["up_probability"] if v2["direction"] == "bullish" else 1.0 - v2["up_probability"]
+                v2_txt = f'{d_zh} {p_dir:.1%} ({v2["tier"]})'
+            else:
+                v2_txt = "—"
+            lines.append(f'|{s["symbol"]}|T+{h}|{lvl}|{prob}|{vols}|{auc} / {bss}|{mdd}|{v2_txt}|')
+    return lines
 
 
 def selection_report(symbols):

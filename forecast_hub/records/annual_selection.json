@@ -2,8 +2,8 @@
   "US.NDX:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "0e49761a1d49ff1129058a0f4c7175e70d20af182aed849e3a51cf2a2a3ba8e8",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "45e2f3dda18cf03d9aa7f7c87e6de075a9ed3ff00a3fe89eca26fdf8bf072abf",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -1019,8 +1019,8 @@
   "US.SPX:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "ad3de9c7fb484051b193449211c95edea7674317a72508d5d8851b14156e8519",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "628ce8fa5958b1201f6a04c8510e37fb8352287afb73077795d934a2c68fb7fa",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -2036,8 +2036,8 @@
   "CN.000132:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "93550b098843e91ef1a95743a3ca50e64dd90ce8d10f7247b0a9f35f61a1d41e",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "e831fbd7c743312515f8bb0d2edd38c8746a61c0da191ae4335dafe4ece7c86a",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -3053,8 +3053,8 @@
   "CN.000300:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "6e5a614caeb76185dcc6cfc9fe44ec8bcfeb8d7ffe9be50d69ed7961f915817f",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "273100a5de5b5c659d1707cd111a22629b404d28c4389c832480f58829373b83",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -4070,8 +4070,8 @@
   "CN.399006:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "cee81c48ec16f055a4c03e46aa1d92f9e83f50aec1d79eba224eb17123e4bec3",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "ee9051ea778cb1bb383d1908b8bd50f36ad43167b3b20a0b4ebe24c387aeaeea",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -5087,8 +5087,8 @@
   "CN.000688:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "beae33ca015968d5630311c0e2133c359428052d67b755dbd4d0fb12ea516e8d",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "1e490bea5e7a35c3892ec1b0a4b996017e6dd53d564e9bdde7e91fd34422e3da",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -6104,8 +6104,8 @@
   "SH.518880:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "427feba98f77cb672e164e5b0e35b1c2c276a8cf84106fb69b765c412c043e13",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "9bc981f1c6b5035a66ef97f0fd15ae5457eadcb39b96f8ae3b6413c58afbe31a",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
@@ -7121,8 +7121,8 @@
   "FUND.000216:2026": {
     "year": 2026,
     "version": "adaptive-v2",
-    "signature": "4c6992a263e11b5306a6aa7435fd5177a318702dddbb57da85aa46489d01c11c",
-    "snapshot": "77f840b61d59d9b8e5a0d1025cd56b03e156c03a66832f983b22a24c3c4834fc",
+    "signature": "1c5ad16eeee2024e7c775278d07b58d2ab51747adc11b702212596e04327b4ee",
+    "snapshot": "59086546d193d03a4598ef221d875ebcc1c8a94ee041374f578a624fcc21cf0a",
     "tasks": {
       "5": {
         "year": 2026,
