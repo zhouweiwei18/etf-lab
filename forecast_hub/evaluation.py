@@ -4,13 +4,15 @@ from statistics import mean
 
 import numpy as np
 
+from .regime import predict_regime_candidates
+
 MODEL_VERSION = "forecasthub-v1"
 FREQUENCY = "frequency"
 CALIBRATED = "shrink-v1"
 
 
 def comparisons(spec, bundle, t, h, probability, *, fit_through=None):
-    """只从已到期的历史标签估算上涨频率及分市场条件频率。"""
+    """只从已到期的历史标签估算上涨频率、分市场条件频率及 v2 核心候选。"""
     c = bundle["closes"]
     cutoff = t if fit_through is None else min(t, fit_through)
     start = max(60, cutoff - h - 1800)
@@ -26,11 +28,14 @@ def comparisons(spec, bundle, t, h, probability, *, fit_through=None):
     x = bundle["features"][:, bundle["feature_names"].index(feature)]
     same = (idx >= 200) & ((x[idx] > 0) == (x[t] > 0))
     conditional = float((y[same].sum() + 100 * base) / (same.sum() + 100))
-    return {
+    out = {
         FREQUENCY: base, "always-up": 1.0, "ma20": float(c[t] >= c[t-19:t+1].mean()),
         "momentum20": float(c[t] >= c[t-20]), "reversal5": float(c[t] < c[t-5]),
         CALIBRATED: (probability + base) / 2, name: conditional,
     }
+    if "core_features" in bundle:
+        out.update(predict_regime_candidates(bundle, t, h, base, fit_through=fit_through))
+    return out
 
 
 def skill(loss, baseline):
@@ -63,17 +68,18 @@ def score(rows, name=MODEL_VERSION):
     return dict(n=len(rows), accuracy=rate, brier=loss, bss=skill(loss, baseline),
                 edge=rate-float(((b >= .5) == y).mean()), calibration=bins,
                 balanced=float((correct[y == 1].mean()+correct[y == 0].mean())/2) if len(set(y)) == 2 else None,
+                downside_recall=float(correct[y == 0].mean()) if (y == 0).any() else None,
                 bearish=float(correct[p < .5].mean()) if (p < .5).any() else None)
 
 
 def paired_lower(rows, name, reference):
-    """非重叠时间序列上按连续四段循环分块，单侧 95%，为 24 组 × 3 候选 × 2 对照校正。"""
+    """非重叠时间序列上按连续四段循环分块，单侧 95%，为 24 组 × 6 候选 × 2 对照校正。"""
     if len(rows) < 40:
         return None
     delta = np.asarray([(r["p"][reference]-r["y"])**2 - (r["p"][name]-r["y"])**2 for r in rows])
     blocks = sum(np.roll(delta, i) for i in range(4)) / 4
     samples = np.random.default_rng(42).choice(blocks, size=(20000, len(rows)//4)).mean(axis=1)
-    return float(np.quantile(samples, .05/144))
+    return float(np.quantile(samples, .05/288))
 
 
 def evaluate(rows):
@@ -89,7 +95,7 @@ def evaluate(rows):
         metrics = score(rows, name)
         metrics["annual"] = {year: score(group, name)["bss"] for year, group in years.items()}
         metrics["high_accuracy"] = score(high, name)["accuracy"]
-        if name == CALIBRATED or name.endswith("-v1") and name != MODEL_VERSION:
+        if name == CALIBRATED or name.endswith(("-v1", "-v2")) and name != MODEL_VERSION:
             lower = [paired_lower(separate, name, ref) for ref in (FREQUENCY, MODEL_VERSION)]
             metrics["lower"] = lower
             metrics["eligible"] = (
@@ -129,7 +135,7 @@ def live_review(records, horizon):
     for name in sorted({key for row in pairs for key in row["p"]}):
         subset = [r for r in pairs if name in r["p"]]
         ranking[name] = score(subset, name)
-        if name.endswith("-v1") and name != MODEL_VERSION:
+        if name.endswith(("-v1", "-v2")) and name != MODEL_VERSION:
             windows = nonoverlap(subset)
             lower = [paired_lower(windows, name, ref) for ref in (FREQUENCY, MODEL_VERSION)]
             ranking[name]["review"] = (all(v is not None and v > 0 for v in lower)

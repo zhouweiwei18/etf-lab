@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from zoneinfo import ZoneInfo
 
+from forecast_hub.evaluation import comparisons
 from forecast_hub.market_data import (
     AssetSpec,
     align_context_index,
@@ -116,6 +117,9 @@ class ForecastHubTests(unittest.TestCase):
             self.assertEqual(pred_a["conviction"], pred_b["conviction"])
             self.assertEqual(pred_a["tier"], pred_b["tier"])
             self.assertEqual(pred_a["experts"], pred_b["experts"])
+            comp_a = comparisons(cn_spec, bundle_a, eval_idx, h, pred_a["up_probability"])
+            comp_b = comparisons(cn_spec, bundle_b, eval_idx, h, pred_b["up_probability"])
+            self.assertEqual(comp_a, comp_b)
 
     def test_eastmoney_fund_parser_timezone_and_adj_return(self):
         # 1797177600000 ms == 2026-12-14 00:00:00 +08:00 (UTC 是 2026-12-13 16:00:00!)
@@ -168,6 +172,128 @@ class ForecastHubTests(unittest.TestCase):
         now_ny = datetime(2026, 12, 15, 15, 0, tzinfo=ZoneInfo("America/New_York"))
         rows = parse_yahoo_chart_json(payload, now_utc=now_ny)
         self.assertEqual([r["day"] for r in rows], ["2026-12-14"])
+
+    def test_yahoo_chart_recovers_closed_bar_from_meta_when_quote_close_null(self):
+        ts_14 = int(datetime(2026, 12, 14, 9, 30, tzinfo=ZoneInfo("America/New_York")).timestamp())
+        ts_15 = int(datetime(2026, 12, 15, 9, 30, tzinfo=ZoneInfo("America/New_York")).timestamp())
+        reg_15 = int(datetime(2026, 12, 15, 17, 15, tzinfo=ZoneInfo("America/New_York")).timestamp())
+        # (a) 2026-12-15 close=None 但已收盘且 meta.regularMarketTime 在当日收盘后
+        payload_null = json.dumps({
+            "chart": {
+                "result": [{
+                    "meta": {
+                        "exchangeTimezoneName": "America/New_York",
+                        "regularMarketTime": reg_15,
+                        "regularMarketPrice": 25728.479,
+                        "regularMarketDayHigh": 26245.02,
+                        "regularMarketDayLow": 25725.86,
+                        "regularMarketVolume": 1553178000,
+                    },
+                    "timestamp": [ts_14, ts_15],
+                    "indicators": {
+                        "quote": [{
+                            "open": [26348.99, 26196.82],
+                            "close": [25951.63, None],
+                            "high": [26700.72, 26245.02],
+                            "low": [25947.61, 25725.86],
+                            "volume": [8671120000, 1553178000],
+                        }],
+                        "adjclose": [{"adjclose": [25951.63, None]}],
+                    },
+                }]
+            }
+        })
+        after_close_ny = datetime(2026, 12, 16, 0, 30, tzinfo=ZoneInfo("America/New_York"))
+        rows = parse_yahoo_chart_json(payload_null, now_utc=after_close_ny)
+        self.assertEqual([r["day"] for r in rows], ["2026-12-14", "2026-12-15"])
+        self.assertAlmostEqual(rows[-1]["close"], 25728.479, places=3)
+        self.assertAlmostEqual(rows[-1]["open"], 26196.82, places=2)
+
+        # (b) 若在美股未收盘时刻（如 14:30 ET），2026-12-15 仍必须被过滤
+        before_close_ny = datetime(2026, 12, 15, 14, 30, tzinfo=ZoneInfo("America/New_York"))
+        rows_unclosed = parse_yahoo_chart_json(payload_null, now_utc=before_close_ny)
+        self.assertEqual([r["day"] for r in rows_unclosed], ["2026-12-14"])
+
+        # (c) 若 Yahoo 彻底省略最后一个已收盘 timestamp，也可从 meta 补齐
+        payload_omitted = json.dumps({
+            "chart": {
+                "result": [{
+                    "meta": {
+                        "exchangeTimezoneName": "America/New_York",
+                        "regularMarketTime": reg_15,
+                        "regularMarketPrice": 25728.479,
+                        "regularMarketDayHigh": 26245.02,
+                        "regularMarketDayLow": 25725.86,
+                        "regularMarketVolume": 1553178000,
+                    },
+                    "timestamp": [ts_14],
+                    "indicators": {
+                        "quote": [{"open": [26348.99], "close": [25951.63], "high": [26700.72], "low": [25947.61], "volume": [8671120000]}],
+                        "adjclose": [{"adjclose": [25951.63]}],
+                    },
+                }]
+            }
+        })
+        rows_omitted = parse_yahoo_chart_json(payload_omitted, now_utc=after_close_ny)
+        self.assertEqual([r["day"] for r in rows_omitted], ["2026-12-14", "2026-12-15"])
+        self.assertAlmostEqual(rows_omitted[-1]["close"], 25728.479, places=3)
+
+    def test_date_rollback_blocks_freeze_and_export(self):
+        us_spec = AssetSpec("US.NDX", "纳斯达克100", "us_index", "US", "^NDX")
+        rows = _make_synthetic_series(380)
+        vix_rows = [dict(r, close=20.0, adjusted_close=20.0) for r in rows]
+        data_rollback = {
+            "US.NDX": rows[:-1],
+            "US.SPX": rows[:-1],
+            "CN.000001": rows[:-1],
+            "CN.000300": rows[:-1],
+            "CN.399006": rows[:-1],
+            "MACRO.VIX": vix_rows[:-1],
+            "MACRO.TNX": vix_rows[:-1],
+            "MACRO.USDCNY": vix_rows[:-1],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            rec_path = tmp_dir / "forecasts.jsonl"
+            seed = {
+                "id": f"US.NDX:{rows[-1]['day']}:T5:quant:forecasthub-v1",
+                "symbol": "US.NDX",
+                "name": "纳斯达克100",
+                "asset_type": "us_index",
+                "market": "US",
+                "base_day": rows[-1]["day"],
+                "base_price": rows[-1]["close"],
+                "base_adjusted_price": rows[-1]["adjusted_close"],
+                "horizon": 5,
+                "source": "quant",
+                "model_version": "forecasthub-v1",
+                "generated_at": "2024-06-20T06:30:00+08:00",
+                "late": False,
+                "up_probability": 0.55,
+                "expected_return": 0.01,
+                "target_ref_price": rows[-1]["close"] * 1.01,
+                "direction": "bullish",
+                "conviction": 0.1,
+                "tier": "medium",
+                "status": "pending",
+                "target_day": None,
+                "actual_price": None,
+                "actual_return": None,
+                "hit": None,
+                "settled_at": None,
+            }
+            original_text = json.dumps(seed) + "\n"
+            rec_path.write_text(original_text, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "回退"):
+                update_and_export(
+                    (us_spec,),
+                    data_rollback,
+                    records_path=rec_path,
+                    audit_path=tmp_dir / "audit.json",
+                    raw_backtest_path=tmp_dir / "missing.json",
+                    site_dir=tmp_dir / "site",
+                )
+            self.assertEqual(rec_path.read_text(encoding="utf-8"), original_text)
 
     def test_watchlist_contains_eight_user_targets(self):
         specs = load_watchlist_specs()

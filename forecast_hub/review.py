@@ -45,28 +45,34 @@ def selection_report(symbols):
     """历史选模对照单独成表，避免混入前瞻成绩。"""
     from .selection import SELECTOR, summarize
     labels = {MODEL_VERSION: "正式三专家", "frequency": "历史频率", "shrink-v1": "概率收缩",
-              "us-vix-v1": "美股波动率", "cn-volume-v1": "A 股成交量", "gold-lead-v1": "隔夜黄金"}
+              "us-vix-v1": "美股波动率", "cn-volume-v1": "A 股成交量", "gold-lead-v1": "隔夜黄金",
+              "adaptive-v2": "年度软集成 v2", "regime-v2": "周期正则核心因子",
+              "downside-v2": "下跌风险感知", "horizon-v2": "中长周期融合"}
     lines = ["## 年度选模 · 历史测试", "",
-             "滚动测试按预测年锁定候选，日常训练只读取当时已到期标签。固定测试在验证年之前停止参数更新，次年只评分。均不计入前瞻成绩。",
-             "", "|标的|周期|应用年|验证选出|滚动测试数|正式 → 选模|固定测试正式 → 选模|资格|",
-             "|---|---|---|---|---|---|---|---|"]
+             "滚动测试按预测年锁定权重，日常训练只读取当时已到期标签。固定测试在验证年之前停止参数更新，次年只评分。均不计入前瞻成绩。",
+             "", "|标的|周期|应用年|主选/主权|滚动测试数|命中(正式 → v2)|下跌识别(正式 → v2)|固定测试(正式 → v2)|资格|",
+             "|---|---|---|---|---|---|---|---|---|"]
     groups = {}
-    def rates(scores):
-        if not scores or scores[MODEL_VERSION]["accuracy"] is None:
+    def rates(scores, metric="accuracy"):
+        if not scores or scores[MODEL_VERSION].get(metric) is None or scores.get(SELECTOR, {}).get(metric) is None:
             return "—"
-        return f'{scores[MODEL_VERSION]["accuracy"]:.2%} → {scores[SELECTOR]["accuracy"]:.2%}'
+        return f'{scores[MODEL_VERSION][metric]:.2%} → {scores[SELECTOR][metric]:.2%}'
     for s in symbols:
         for h, p in s["selection"].items():
             groups.setdefault(p["year"], []).append(p)
             status = "并行验证" if p["eligible"] else "仅研究"
-            model = labels[p["model"]] if p["ready"] else "样本不足"
+            model = labels.get(p["model"], p["model"]) if p["ready"] else "样本不足"
             test = p.get("test", {})
             holdout = p.get("holdout") or {}
             lines.append(f'|{s["symbol"]}|T+{h}|{p["year"]}|{model}|{test.get("n", 0)}|'
-                         f'{rates(test)}|{rates(holdout.get("test"))}|{status}|')
+                         f'{rates(test, "accuracy")}|{rates(test, "downside_recall")}|'
+                         f'{rates(holdout.get("test"), "accuracy")}|{status}|')
     for year, plans in groups.items():
         summary = summarize(plans)
         if summary:
             lines.extend(["", f'{year} 年计划 · 按标的、周期、测试年等权。滚动 {summary["n"]} 条，'
-                          f'{rates(summary["test"])}。固定 {summary["holdout_n"]} 条，{rates(summary["holdout"])}。'])
+                          f'命中 {rates(summary["test"], "accuracy")}，'
+                          f'平衡 {rates(summary["test"], "balanced")}，'
+                          f'下跌识别 {rates(summary["test"], "downside_recall")}。'
+                          f'固定 {summary["holdout_n"]} 条，命中 {rates(summary["holdout"], "accuracy")}。'])
     return lines

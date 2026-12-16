@@ -465,6 +465,13 @@ def update_and_export(
                 or any(not math.isfinite(r["adjusted_close"]) or r["adjusted_close"] <= 0 for r in series)):
             raise ValueError(f"{spec.symbol} 行情缺失、乱序或无效，停止冻结")
     records = load_records(records_path)
+    for spec in targets:
+        latest_day = data[spec.symbol][-1]["day"]
+        frozen_days = [r["base_day"] for r in records if r["symbol"] == spec.symbol and r["source"] == "quant"]
+        if frozen_days and latest_day < max(frozen_days):
+            raise ValueError(
+                f"{spec.symbol} 最新行情日 {latest_day} 早于台账已冻结日 {max(frozen_days)}，疑似数据源回退，停止冻结"
+            )
     settled_n = settle_records(records, data, now_utc=now_utc)
     records_by_id = {r["id"]: r for r in records}
 
@@ -520,7 +527,7 @@ def update_and_export(
                     "tier": lat["tier"],
                     "experts": lat["experts"],
                     "comparisons": extra | {k: v for k, v in lat["comparisons"].items()
-                                    if not k.endswith("-v1") or audit["symbols"][spec.symbol][str(h)]["comparison"][k]["eligible"]},
+                                    if not k.endswith(("-v1", "-v2")) or audit["symbols"][spec.symbol][str(h)]["comparison"][k]["eligible"]},
                     "audit_signature": audit["manifest"]["signature"],
                     "status": "pending",
                     "target_day": None,

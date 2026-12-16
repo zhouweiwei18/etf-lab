@@ -8,20 +8,12 @@ import numpy as np
 
 from .evaluation import comparisons
 from .market_data import AssetSpec, align_context_index
+from .regime import _clip, _sigmoid, build_core_features, fit_weighted_logistic_irls as _fit_weighted_logistic_irls
 
 HORIZONS = (5, 10, 20)
 MIN_WARMUP_BARS = 200
 MAX_TRAIN_SAMPLES = 1800
 HALF_LIFE_DAYS = 750.0
-
-
-def _clip(val: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, val))
-
-
-def _sigmoid(z: float) -> float:
-    z = _clip(z, -20.0, 20.0)
-    return 1.0 / (1.0 + math.exp(-z))
 
 
 def _percentile_rank_signed(val: float, window: np.ndarray) -> float:
@@ -209,47 +201,17 @@ def build_feature_matrix(
         features[t, :] = row_feats
         valid_mask[t] = True
 
+    core_features, core_valid = build_core_features(spec, rows, context_data)
     return {
         "feature_names": feature_names,
         "features": features,
         "valid_mask": valid_mask,
+        "core_features": core_features,
+        "core_valid": core_valid,
         "closes": closes,
         "vols_20d": vols_20d,
         "days": days,
     }
-
-
-def _fit_weighted_logistic_irls(
-    x: np.ndarray, y: np.ndarray, sample_w: np.ndarray, l2: float = 10.0, steps: int = 6
-) -> tuple[np.ndarray, float]:
-    """加权 L2 逻辑回归（截距不惩罚，IRLS/牛顿法快速求解）。"""
-    n, d = x.shape
-    x_aug = np.empty((n, d + 1), dtype=np.float64)
-    x_aug[:, :d] = x
-    x_aug[:, d] = 1.0
-
-    w = np.zeros(d + 1, dtype=np.float64)
-    p_base = float(np.clip(np.sum(sample_w * y) / max(1e-9, np.sum(sample_w)), 0.1, 0.9))
-    w[d] = math.log(p_base / (1.0 - p_base))
-
-    reg = np.zeros(d + 1, dtype=np.float64)
-    reg[:d] = l2
-
-    for _ in range(steps):
-        z = np.clip(x_aug @ w, -18.0, 18.0)
-        p = 1.0 / (1.0 + np.exp(-z))
-        grad = x_aug.T @ (sample_w * (p - y)) + reg * w
-        hess_diag = sample_w * np.maximum(1e-4, p * (1.0 - p))
-        h_mat = (x_aug.T * hess_diag) @ x_aug
-        h_mat[np.arange(d + 1), np.arange(d + 1)] += reg + 1e-6
-        try:
-            delta = np.linalg.solve(h_mat, grad)
-        except np.linalg.LinAlgError:
-            break
-        w -= delta
-        if float(np.max(np.abs(delta))) < 1e-4:
-            break
-    return w[:d], float(w[d])
 
 
 def _fit_weighted_ridge(

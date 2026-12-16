@@ -405,12 +405,29 @@ def parse_yahoo_chart_json(payload_text: str, *, now_utc: datetime | None = None
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise MarketDataError(f"Yahoo Finance 数据解析失败: {exc}") from exc
 
+    reg_ts = _to_float(meta.get("regularMarketTime"))
+    reg_price = _to_float(meta.get("regularMarketPrice"))
+    reg_hi = _to_float(meta.get("regularMarketDayHigh"))
+    reg_lo = _to_float(meta.get("regularMarketDayLow"))
+    reg_vol = _to_float(meta.get("regularMarketVolume"))
+    reg_dt = datetime.fromtimestamp(reg_ts, tz=tz) if reg_ts is not None else None
+    reg_day = reg_dt.date().isoformat() if reg_dt is not None else None
+
+    def _can_use_meta_close(day: str) -> bool:
+        return (
+            not is_24h
+            and reg_dt is not None
+            and reg_price is not None
+            and reg_price > 0
+            and reg_day == day
+            and _is_us_bar_closed(day, now_utc, tz_name=tz_name)
+            and (reg_dt.hour, reg_dt.minute) >= (13, 0)
+        )
+
     by_day: dict[str, dict] = {}
+    last_idx = len(timestamps) - 1
     for idx, ts in enumerate(timestamps):
         if ts is None:
-            continue
-        cl = _to_float(closes[idx] if idx < len(closes) else None)
-        if cl is None or cl <= 0:
             continue
         day = datetime.fromtimestamp(float(ts), tz=tz).date().isoformat()
         if is_24h:
@@ -422,11 +439,21 @@ def parse_yahoo_chart_json(payload_text: str, *, now_utc: datetime | None = None
         else:
             if not _is_us_bar_closed(day, now_utc, tz_name=tz_name):
                 continue
+        cl = _to_float(closes[idx] if idx < len(closes) else None)
+        used_meta = False
+        if cl is None or cl <= 0:
+            if idx == last_idx and _can_use_meta_close(day):
+                cl = reg_price
+                used_meta = True
+            else:
+                continue
         op = _to_float(opens[idx] if idx < len(opens) else None) or cl
-        hi = _to_float(highs[idx] if idx < len(highs) else None) or max(op, cl)
-        lo = _to_float(lows[idx] if idx < len(lows) else None) or min(op, cl)
+        hi = _to_float(highs[idx] if idx < len(highs) else None) or (reg_hi if used_meta else None) or max(op, cl)
+        lo = _to_float(lows[idx] if idx < len(lows) else None) or (reg_lo if used_meta else None) or min(op, cl)
         adj = _to_float(adj_list[idx] if idx < len(adj_list) else None) or cl
         vol = _to_float(volumes[idx] if idx < len(volumes) else None)
+        if vol is None and used_meta:
+            vol = reg_vol
         by_day[day] = {
             "day": day,
             "open": op,
@@ -435,6 +462,22 @@ def parse_yahoo_chart_json(payload_text: str, *, now_utc: datetime | None = None
             "high": max(hi, op, cl),
             "low": min(lo, op, cl),
             "volume": vol if vol is not None and vol >= 0 else None,
+        }
+
+    if (
+        reg_day is not None
+        and _can_use_meta_close(reg_day)
+        and reg_day not in by_day
+        and (not by_day or reg_day > max(by_day))
+    ):
+        by_day[reg_day] = {
+            "day": reg_day,
+            "open": reg_price,
+            "close": reg_price,
+            "adjusted_close": reg_price,
+            "high": max(reg_hi or reg_price, reg_price),
+            "low": min(reg_lo or reg_price, reg_price),
+            "volume": reg_vol if reg_vol is not None and reg_vol >= 0 else None,
         }
     return [by_day[d] for d in sorted(by_day)]
 

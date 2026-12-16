@@ -19,7 +19,11 @@ def profile(spec, year, data, tasks):
 
 
 def policy_id(spec):
-    return digest([signature([spec]), Path(__file__).with_name("selection.py").read_text()])
+    return digest([
+        signature([spec]),
+        Path(__file__).with_name("selection.py").read_text(),
+        Path(__file__).with_name("regime.py").read_text(),
+    ])
 
 
 def annual_plans(targets, data, path):
