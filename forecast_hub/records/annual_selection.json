@@ -1,0 +1,5546 @@
+{
+  "US.NDX:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "0537b0d061490f40967dc6ac3d9effc2bdb71bfaee9742c9fad67d5898089d5e",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 998,
+        "hits": {
+          "forecasthub-v1": 560,
+          "frequency": 583,
+          "shrink-v1": 580,
+          "us-vix-v1": 583
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 246,
+              "hits": {
+                "forecasthub-v1": 112,
+                "frequency": 110,
+                "shrink-v1": 114,
+                "us-vix-v1": 110
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.6,
+                "balanced": 0.4881470730527334,
+                "brier": 0.250622284500168
+              },
+              "adaptive-v1": {
+                "accuracy": 0.62,
+                "balanced": 0.48742138364779874,
+                "brier": 0.24065601597854272
+              },
+              "frequency": {
+                "accuracy": 0.636,
+                "balanced": 0.5,
+                "brier": 0.23371227231645755
+              },
+              "always-up": {
+                "accuracy": 0.636,
+                "balanced": 0.5,
+                "brier": 0.364
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 496,
+              "hits": {
+                "forecasthub-v1": 263,
+                "frequency": 273,
+                "shrink-v1": 270,
+                "us-vix-v1": 273
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.6190476190476191,
+                "balanced": 0.4968152866242038,
+                "brier": 0.23903488522990873
+              },
+              "adaptive-v1": {
+                "accuracy": 0.623015873015873,
+                "balanced": 0.5,
+                "brier": 0.2357314249635238
+              },
+              "frequency": {
+                "accuracy": 0.623015873015873,
+                "balanced": 0.5,
+                "brier": 0.2357314249635238
+              },
+              "always-up": {
+                "accuracy": 0.623015873015873,
+                "balanced": 0.5,
+                "brier": 0.376984126984127
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 748,
+              "hits": {
+                "forecasthub-v1": 417,
+                "frequency": 428,
+                "shrink-v1": 425,
+                "us-vix-v1": 428
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-23",
+            "test": {
+              "n": 245,
+              "forecasthub-v1": {
+                "accuracy": 0.5755102040816327,
+                "balanced": 0.4629511224779767,
+                "brier": 0.2399458043341755
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6244897959183674,
+                "balanced": 0.5,
+                "brier": 0.23563360220788626
+              },
+              "frequency": {
+                "accuracy": 0.6244897959183674,
+                "balanced": 0.5,
+                "brier": 0.23563360220788626
+              },
+              "always-up": {
+                "accuracy": 0.6244897959183674,
+                "balanced": 0.5,
+                "brier": 0.37551020408163266
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 747,
+          "forecasthub-v1": {
+            "accuracy": 0.5983935742971888,
+            "balanced": 0.4824055467779295,
+            "brier": 0.2432116255218902
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6224899598393574,
+            "balanced": 0.4957356076759062,
+            "brier": 0.23734746402459944
+          },
+          "frequency": {
+            "accuracy": 0.6278447121820616,
+            "balanced": 0.5,
+            "brier": 0.235023587296994
+          },
+          "always-up": {
+            "accuracy": 0.6278447121820616,
+            "balanced": 0.5,
+            "brier": 0.37215528781793844
+          }
+        },
+        "nonoverlap": {
+          "n": 150,
+          "forecasthub-v1": {
+            "accuracy": 0.6133333333333333,
+            "balanced": 0.4872685185185185,
+            "brier": 0.23895246164365333
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6333333333333333,
+            "balanced": 0.4947916666666667,
+            "brier": 0.23350039358771824
+          },
+          "frequency": {
+            "accuracy": 0.64,
+            "balanced": 0.5,
+            "brier": 0.23275330433772878
+          },
+          "always-up": {
+            "accuracy": 0.64,
+            "balanced": 0.5,
+            "brier": 0.36
+          }
+        },
+        "lower": [
+          -0.008162060802292419,
+          -0.007792524619635951
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 247,
+            "hits": {
+              "forecasthub-v1": 155,
+              "frequency": 155,
+              "shrink-v1": 155,
+              "us-vix-v1": 155
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-23",
+          "test": {
+            "n": 245,
+            "forecasthub-v1": {
+              "accuracy": 0.6244897959183674,
+              "balanced": 0.5,
+              "brier": 0.2337717280382245
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6244897959183674,
+              "balanced": 0.5,
+              "brier": 0.2337717280382245
+            },
+            "frequency": {
+              "accuracy": 0.6244897959183674,
+              "balanced": 0.5,
+              "brier": 0.23507365777728087
+            },
+            "always-up": {
+              "accuracy": 0.6244897959183674,
+              "balanced": 0.5,
+              "brier": 0.37551020408163266
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "shrink-v1",
+        "ready": true,
+        "n": 993,
+        "hits": {
+          "forecasthub-v1": 571,
+          "frequency": 593,
+          "shrink-v1": 604,
+          "us-vix-v1": 593
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 241,
+              "hits": {
+                "forecasthub-v1": 95,
+                "frequency": 93,
+                "shrink-v1": 108,
+                "us-vix-v1": 93
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.632,
+                "balanced": 0.5014518002322881,
+                "brier": 0.251580570829264
+              },
+              "adaptive-v1": {
+                "accuracy": 0.66,
+                "balanced": 0.49107142857142855,
+                "brier": 0.2343401425473724
+              },
+              "frequency": {
+                "accuracy": 0.672,
+                "balanced": 0.5,
+                "brier": 0.22248215296921578
+              },
+              "always-up": {
+                "accuracy": 0.672,
+                "balanced": 0.5,
+                "brier": 0.328
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 491,
+              "hits": {
+                "forecasthub-v1": 253,
+                "frequency": 266,
+                "shrink-v1": 277,
+                "us-vix-v1": 266
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.6666666666666666,
+                "balanced": 0.5,
+                "brier": 0.2305562021845119
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6666666666666666,
+                "balanced": 0.5,
+                "brier": 0.22605045506644073
+              },
+              "frequency": {
+                "accuracy": 0.6666666666666666,
+                "balanced": 0.5,
+                "brier": 0.22321231271617223
+              },
+              "always-up": {
+                "accuracy": 0.6666666666666666,
+                "balanced": 0.5,
+                "brier": 0.3333333333333333
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 743,
+              "hits": {
+                "forecasthub-v1": 418,
+                "frequency": 431,
+                "shrink-v1": 442,
+                "us-vix-v1": 431
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-16",
+            "test": {
+              "n": 240,
+              "forecasthub-v1": {
+                "accuracy": 0.6208333333333333,
+                "balanced": 0.47151898734177217,
+                "brier": 0.231893795372925
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6583333333333333,
+                "balanced": 0.5,
+                "brier": 0.22798009634199304
+              },
+              "frequency": {
+                "accuracy": 0.6583333333333333,
+                "balanced": 0.5,
+                "brier": 0.2260896903883472
+              },
+              "always-up": {
+                "accuracy": 0.6583333333333333,
+                "balanced": 0.5,
+                "brier": 0.3416666666666667
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 742,
+          "forecasthub-v1": {
+            "accuracy": 0.6401617250673854,
+            "balanced": 0.4908090636019328,
+            "brier": 0.23807252903950804
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6617250673854448,
+            "balanced": 0.49696356275303644,
+            "brier": 0.22946761918553168
+          },
+          "frequency": {
+            "accuracy": 0.6657681940700808,
+            "balanced": 0.5,
+            "brier": 0.22389699021561008
+          },
+          "always-up": {
+            "accuracy": 0.6657681940700808,
+            "balanced": 0.5,
+            "brier": 0.33423180592991913
+          }
+        },
+        "nonoverlap": {
+          "n": 75,
+          "forecasthub-v1": {
+            "accuracy": 0.7066666666666667,
+            "balanced": 0.49772727272727274,
+            "brier": 0.21809330592135998
+          },
+          "adaptive-v1": {
+            "accuracy": 0.72,
+            "balanced": 0.4909090909090909,
+            "brier": 0.2095681541185487
+          },
+          "frequency": {
+            "accuracy": 0.7333333333333333,
+            "balanced": 0.5,
+            "brier": 0.20435606507316592
+          },
+          "always-up": {
+            "accuracy": 0.7333333333333333,
+            "balanced": 0.5,
+            "brier": 0.26666666666666666
+          }
+        },
+        "lower": [
+          -0.01617758037491949,
+          -0.0024130552133492912
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 242,
+            "hits": {
+              "forecasthub-v1": 164,
+              "frequency": 164,
+              "shrink-v1": 164,
+              "us-vix-v1": 164
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-16",
+          "test": {
+            "n": 240,
+            "forecasthub-v1": {
+              "accuracy": 0.6583333333333333,
+              "balanced": 0.5,
+              "brier": 0.22230467389502082
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6583333333333333,
+              "balanced": 0.5,
+              "brier": 0.22230467389502082
+            },
+            "frequency": {
+              "accuracy": 0.6583333333333333,
+              "balanced": 0.5,
+              "brier": 0.22508558246828145
+            },
+            "always-up": {
+              "accuracy": 0.6583333333333333,
+              "balanced": 0.5,
+              "brier": 0.3416666666666667
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 983,
+        "hits": {
+          "forecasthub-v1": 632,
+          "frequency": 641,
+          "shrink-v1": 634,
+          "us-vix-v1": 641
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 231,
+              "hits": {
+                "forecasthub-v1": 101,
+                "frequency": 85,
+                "shrink-v1": 80,
+                "us-vix-v1": 85
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.692,
+                "balanced": 0.5465879847368889,
+                "brier": 0.232987058166572
+              },
+              "adaptive-v1": {
+                "accuracy": 0.692,
+                "balanced": 0.5465879847368889,
+                "brier": 0.232987058166572
+              },
+              "frequency": {
+                "accuracy": 0.764,
+                "balanced": 0.5,
+                "brier": 0.19392802915088886
+              },
+              "always-up": {
+                "accuracy": 0.764,
+                "balanced": 0.5,
+                "brier": 0.236
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 481,
+              "hits": {
+                "forecasthub-v1": 263,
+                "frequency": 267,
+                "shrink-v1": 260,
+                "us-vix-v1": 267
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.7301587301587301,
+                "balanced": 0.5,
+                "brier": 0.21056986453444046
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7301587301587301,
+                "balanced": 0.5,
+                "brier": 0.20298831968066852
+              },
+              "frequency": {
+                "accuracy": 0.7301587301587301,
+                "balanced": 0.5,
+                "brier": 0.20298831968066852
+              },
+              "always-up": {
+                "accuracy": 0.7301587301587301,
+                "balanced": 0.5,
+                "brier": 0.2698412698412698
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 733,
+              "hits": {
+                "forecasthub-v1": 460,
+                "frequency": 464,
+                "shrink-v1": 457,
+                "us-vix-v1": 464
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-02",
+            "test": {
+              "n": 230,
+              "forecasthub-v1": {
+                "accuracy": 0.717391304347826,
+                "balanced": 0.4852941176470588,
+                "brier": 0.2234649448095913
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7391304347826086,
+                "balanced": 0.5,
+                "brier": 0.20052273491044698
+              },
+              "frequency": {
+                "accuracy": 0.7391304347826086,
+                "balanced": 0.5,
+                "brier": 0.20052273491044698
+              },
+              "always-up": {
+                "accuracy": 0.7391304347826086,
+                "balanced": 0.5,
+                "brier": 0.2608695652173913
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 732,
+          "forecasthub-v1": {
+            "accuracy": 0.7131147540983607,
+            "balanced": 0.5070009321493402,
+            "brier": 0.22227774277394535
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7199453551912568,
+            "balanced": 0.5115880881126429,
+            "brier": 0.21245908487783371
+          },
+          "frequency": {
+            "accuracy": 0.744535519125683,
+            "balanced": 0.5,
+            "brier": 0.19911925256373425
+          },
+          "always-up": {
+            "accuracy": 0.744535519125683,
+            "balanced": 0.5,
+            "brier": 0.25546448087431695
+          }
+        },
+        "nonoverlap": {
+          "n": 37,
+          "forecasthub-v1": {
+            "accuracy": 0.7297297297297297,
+            "balanced": 0.5107758620689655,
+            "brier": 0.210998492269
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7567567567567568,
+            "balanced": 0.5280172413793103,
+            "brier": 0.2029070629021463
+          },
+          "frequency": {
+            "accuracy": 0.7837837837837838,
+            "balanced": 0.5,
+            "brier": 0.18621381498106093
+          },
+          "always-up": {
+            "accuracy": 0.7837837837837838,
+            "balanced": 0.5,
+            "brier": 0.21621621621621623
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 177,
+              "frequency": 177,
+              "shrink-v1": 177,
+              "us-vix-v1": 177
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-02",
+          "test": {
+            "n": 230,
+            "forecasthub-v1": {
+              "accuracy": 0.7391304347826086,
+              "balanced": 0.5,
+              "brier": 0.19195111410904347
+            },
+            "adaptive-v1": {
+              "accuracy": 0.7391304347826086,
+              "balanced": 0.5,
+              "brier": 0.19195111410904347
+            },
+            "frequency": {
+              "accuracy": 0.7391304347826086,
+              "balanced": 0.5,
+              "brier": 0.1992100507989764
+            },
+            "always-up": {
+              "accuracy": 0.7391304347826086,
+              "balanced": 0.5,
+              "brier": 0.2608695652173913
+            }
+          }
+        }
+      }
+    },
+    "checksum": "839bc7930f866571b206ef98b9a3b9a3591bf4747c266795cd4031752b427c7c"
+  },
+  "US.SPX:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "06193efa39dde0800f75e60cd9eff09e592decd9b6523ed953b82cea4adcb165",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 998,
+        "hits": {
+          "forecasthub-v1": 572,
+          "frequency": 586,
+          "shrink-v1": 580,
+          "us-vix-v1": 586
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 246,
+              "hits": {
+                "forecasthub-v1": 112,
+                "frequency": 112,
+                "shrink-v1": 107,
+                "us-vix-v1": 112
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.58,
+                "balanced": 0.4987244897959184,
+                "brier": 0.248687700342548
+              },
+              "adaptive-v1": {
+                "accuracy": 0.58,
+                "balanced": 0.4987244897959184,
+                "brier": 0.248687700342548
+              },
+              "frequency": {
+                "accuracy": 0.608,
+                "balanced": 0.5,
+                "brier": 0.23889707514640393
+              },
+              "always-up": {
+                "accuracy": 0.608,
+                "balanced": 0.5,
+                "brier": 0.392
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 496,
+              "hits": {
+                "forecasthub-v1": 258,
+                "frequency": 268,
+                "shrink-v1": 262,
+                "us-vix-v1": 268
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.6428571428571429,
+                "balanced": 0.5,
+                "brier": 0.2332122529049008
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6428571428571429,
+                "balanced": 0.5,
+                "brier": 0.23102089952481808
+              },
+              "frequency": {
+                "accuracy": 0.6428571428571429,
+                "balanced": 0.5,
+                "brier": 0.23102089952481808
+              },
+              "always-up": {
+                "accuracy": 0.6428571428571429,
+                "balanced": 0.5,
+                "brier": 0.35714285714285715
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 748,
+              "hits": {
+                "forecasthub-v1": 417,
+                "frequency": 427,
+                "shrink-v1": 421,
+                "us-vix-v1": 427
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-23",
+            "test": {
+              "n": 245,
+              "forecasthub-v1": {
+                "accuracy": 0.6204081632653061,
+                "balanced": 0.4968308844713339,
+                "brier": 0.23751836048241634
+              },
+              "adaptive-v1": {
+                "accuracy": 0.636734693877551,
+                "balanced": 0.5,
+                "brier": 0.23243935190725196
+              },
+              "frequency": {
+                "accuracy": 0.636734693877551,
+                "balanced": 0.5,
+                "brier": 0.23243935190725196
+              },
+              "always-up": {
+                "accuracy": 0.636734693877551,
+                "balanced": 0.5,
+                "brier": 0.363265306122449
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 747,
+          "forecasthub-v1": {
+            "accuracy": 0.6144578313253012,
+            "balanced": 0.5001574621706736,
+            "brier": 0.23980376323408836
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6198125836680054,
+            "balanced": 0.5014478838620477,
+            "brier": 0.23739870546608818
+          },
+          "frequency": {
+            "accuracy": 0.6291834002677377,
+            "balanced": 0.5,
+            "brier": 0.23412205714073875
+          },
+          "always-up": {
+            "accuracy": 0.6291834002677377,
+            "balanced": 0.5,
+            "brier": 0.3708165997322624
+          }
+        },
+        "nonoverlap": {
+          "n": 150,
+          "forecasthub-v1": {
+            "accuracy": 0.62,
+            "balanced": 0.5181784107946027,
+            "brier": 0.24431250671071997
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6266666666666667,
+            "balanced": 0.5236131934032984,
+            "brier": 0.2386617273908996
+          },
+          "frequency": {
+            "accuracy": 0.6133333333333333,
+            "balanced": 0.5,
+            "brier": 0.23767821168923603
+          },
+          "always-up": {
+            "accuracy": 0.6133333333333333,
+            "balanced": 0.5,
+            "brier": 0.38666666666666666
+          }
+        },
+        "lower": [
+          -0.01547026460039466,
+          -0.005296766803888783
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "frequency",
+            "ready": true,
+            "n": 247,
+            "hits": {
+              "forecasthub-v1": 158,
+              "frequency": 159,
+              "shrink-v1": 159,
+              "us-vix-v1": 159
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-23",
+          "test": {
+            "n": 245,
+            "forecasthub-v1": {
+              "accuracy": 0.636734693877551,
+              "balanced": 0.5,
+              "brier": 0.22973865654739184
+            },
+            "adaptive-v1": {
+              "accuracy": 0.636734693877551,
+              "balanced": 0.5,
+              "brier": 0.2319585227130128
+            },
+            "frequency": {
+              "accuracy": 0.636734693877551,
+              "balanced": 0.5,
+              "brier": 0.2319585227130128
+            },
+            "always-up": {
+              "accuracy": 0.636734693877551,
+              "balanced": 0.5,
+              "brier": 0.363265306122449
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "shrink-v1",
+        "ready": true,
+        "n": 993,
+        "hits": {
+          "forecasthub-v1": 608,
+          "frequency": 609,
+          "shrink-v1": 617,
+          "us-vix-v1": 609
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 241,
+              "hits": {
+                "forecasthub-v1": 107,
+                "frequency": 99,
+                "shrink-v1": 107,
+                "us-vix-v1": 99
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.648,
+                "balanced": 0.5165775401069519,
+                "brier": 0.24304449823860802
+              },
+              "adaptive-v1": {
+                "accuracy": 0.648,
+                "balanced": 0.5165775401069519,
+                "brier": 0.24304449823860802
+              },
+              "frequency": {
+                "accuracy": 0.66,
+                "balanced": 0.5,
+                "brier": 0.22575159959392233
+              },
+              "always-up": {
+                "accuracy": 0.66,
+                "balanced": 0.5,
+                "brier": 0.34
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 491,
+              "hits": {
+                "forecasthub-v1": 266,
+                "frequency": 267,
+                "shrink-v1": 275,
+                "us-vix-v1": 267
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.6865079365079365,
+                "balanced": 0.5,
+                "brier": 0.2227108689648373
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6865079365079365,
+                "balanced": 0.5,
+                "brier": 0.21885516049592327
+              },
+              "frequency": {
+                "accuracy": 0.6865079365079365,
+                "balanced": 0.5,
+                "brier": 0.21680123640192725
+              },
+              "always-up": {
+                "accuracy": 0.6865079365079365,
+                "balanced": 0.5,
+                "brier": 0.3134920634920635
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "shrink-v1",
+              "ready": true,
+              "n": 743,
+              "hits": {
+                "forecasthub-v1": 440,
+                "frequency": 441,
+                "shrink-v1": 449,
+                "us-vix-v1": 441
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-16",
+            "test": {
+              "n": 240,
+              "forecasthub-v1": {
+                "accuracy": 0.6833333333333333,
+                "balanced": 0.5,
+                "brier": 0.22740739861466666
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6833333333333333,
+                "balanced": 0.5,
+                "brier": 0.2219881202791947
+              },
+              "frequency": {
+                "accuracy": 0.6833333333333333,
+                "balanced": 0.5,
+                "brier": 0.21799960650729444
+              },
+              "always-up": {
+                "accuracy": 0.6833333333333333,
+                "balanced": 0.5,
+                "brier": 0.31666666666666665
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 742,
+          "forecasthub-v1": {
+            "accuracy": 0.6725067385444744,
+            "balanced": 0.5067978087649403,
+            "brier": 0.23108091537238679
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6725067385444744,
+            "balanced": 0.5067978087649403,
+            "brier": 0.22801856316931454
+          },
+          "frequency": {
+            "accuracy": 0.6765498652291105,
+            "balanced": 0.5,
+            "brier": 0.22020447039557536
+          },
+          "always-up": {
+            "accuracy": 0.6765498652291105,
+            "balanced": 0.5,
+            "brier": 0.32345013477088946
+          }
+        },
+        "nonoverlap": {
+          "n": 75,
+          "forecasthub-v1": {
+            "accuracy": 0.68,
+            "balanced": 0.49038461538461536,
+            "brier": 0.22665389473401334
+          },
+          "adaptive-v1": {
+            "accuracy": 0.68,
+            "balanced": 0.49038461538461536,
+            "brier": 0.22362465789347236
+          },
+          "frequency": {
+            "accuracy": 0.6933333333333334,
+            "balanced": 0.5,
+            "brier": 0.2153317167406553
+          },
+          "always-up": {
+            "accuracy": 0.6933333333333334,
+            "balanced": 0.5,
+            "brier": 0.30666666666666664
+          }
+        },
+        "lower": [
+          -0.031378867262120864,
+          -0.003824383876921376
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 242,
+            "hits": {
+              "forecasthub-v1": 169,
+              "frequency": 169,
+              "shrink-v1": 169,
+              "us-vix-v1": 169
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-16",
+          "test": {
+            "n": 240,
+            "forecasthub-v1": {
+              "accuracy": 0.6833333333333333,
+              "balanced": 0.5,
+              "brier": 0.2220173324743792
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6833333333333333,
+              "balanced": 0.5,
+              "brier": 0.2220173324743792
+            },
+            "frequency": {
+              "accuracy": 0.6833333333333333,
+              "balanced": 0.5,
+              "brier": 0.2172424452133795
+            },
+            "always-up": {
+              "accuracy": 0.6833333333333333,
+              "balanced": 0.5,
+              "brier": 0.31666666666666665
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 983,
+        "hits": {
+          "forecasthub-v1": 633,
+          "frequency": 637,
+          "shrink-v1": 619,
+          "us-vix-v1": 637
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 231,
+              "hits": {
+                "forecasthub-v1": 100,
+                "frequency": 91,
+                "shrink-v1": 73,
+                "us-vix-v1": 91
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 250,
+              "forecasthub-v1": {
+                "accuracy": 0.636,
+                "balanced": 0.5250566148002045,
+                "brier": 0.25881263089866796
+              },
+              "adaptive-v1": {
+                "accuracy": 0.636,
+                "balanced": 0.5250566148002045,
+                "brier": 0.25881263089866796
+              },
+              "frequency": {
+                "accuracy": 0.676,
+                "balanced": 0.5,
+                "brier": 0.22115972082202437
+              },
+              "always-up": {
+                "accuracy": 0.676,
+                "balanced": 0.5,
+                "brier": 0.324
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 481,
+              "hits": {
+                "forecasthub-v1": 248,
+                "frequency": 252,
+                "shrink-v1": 234,
+                "us-vix-v1": 252
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 252,
+              "forecasthub-v1": {
+                "accuracy": 0.7896825396825397,
+                "balanced": 0.5,
+                "brier": 0.18174779192840873
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7896825396825397,
+                "balanced": 0.5,
+                "brier": 0.1788343566989243
+              },
+              "frequency": {
+                "accuracy": 0.7896825396825397,
+                "balanced": 0.5,
+                "brier": 0.1788343566989243
+              },
+              "always-up": {
+                "accuracy": 0.7896825396825397,
+                "balanced": 0.5,
+                "brier": 0.21031746031746032
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 733,
+              "hits": {
+                "forecasthub-v1": 459,
+                "frequency": 463,
+                "shrink-v1": 445,
+                "us-vix-v1": 463
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-02",
+            "test": {
+              "n": 230,
+              "forecasthub-v1": {
+                "accuracy": 0.7217391304347827,
+                "balanced": 0.5,
+                "brier": 0.24693518455111305
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7217391304347827,
+                "balanced": 0.5,
+                "brier": 0.20353201245481017
+              },
+              "frequency": {
+                "accuracy": 0.7217391304347827,
+                "balanced": 0.5,
+                "brier": 0.20353201245481017
+              },
+              "always-up": {
+                "accuracy": 0.7217391304347827,
+                "balanced": 0.5,
+                "brier": 0.2782608695652174
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 732,
+          "forecasthub-v1": {
+            "accuracy": 0.7158469945355191,
+            "balanced": 0.5176483940528884,
+            "brier": 0.22855012805653277
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7158469945355191,
+            "balanced": 0.5176483940528884,
+            "brier": 0.21390953343907412
+          },
+          "frequency": {
+            "accuracy": 0.7295081967213115,
+            "balanced": 0.5,
+            "brier": 0.20104993300306195
+          },
+          "always-up": {
+            "accuracy": 0.7295081967213115,
+            "balanced": 0.5,
+            "brier": 0.27049180327868855
+          }
+        },
+        "nonoverlap": {
+          "n": 37,
+          "forecasthub-v1": {
+            "accuracy": 0.6756756756756757,
+            "balanced": 0.506993006993007,
+            "brier": 0.24812330451197295
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6756756756756757,
+            "balanced": 0.506993006993007,
+            "brier": 0.23355724982531278
+          },
+          "frequency": {
+            "accuracy": 0.7027027027027027,
+            "balanced": 0.5,
+            "brier": 0.21077430093119798
+          },
+          "always-up": {
+            "accuracy": 0.7027027027027027,
+            "balanced": 0.5,
+            "brier": 0.2972972972972973
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 191,
+              "frequency": 191,
+              "shrink-v1": 191,
+              "us-vix-v1": 191
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-02",
+          "test": {
+            "n": 230,
+            "forecasthub-v1": {
+              "accuracy": 0.7217391304347827,
+              "balanced": 0.5,
+              "brier": 0.21013884469082178
+            },
+            "adaptive-v1": {
+              "accuracy": 0.7217391304347827,
+              "balanced": 0.5,
+              "brier": 0.21013884469082178
+            },
+            "frequency": {
+              "accuracy": 0.7217391304347827,
+              "balanced": 0.5,
+              "brier": 0.20305798573000883
+            },
+            "always-up": {
+              "accuracy": 0.7217391304347827,
+              "balanced": 0.5,
+              "brier": 0.2782608695652174
+            }
+          }
+        }
+      }
+    },
+    "checksum": "f74191d30b474b2f4511dc54fa5d251487a0389f149dd24ffdf529dead002211"
+  },
+  "CN.000132:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "f893946e70949e437d90ac6e571b8d02d5e9adb4469cdd7b185906c01046de95",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 964,
+        "hits": {
+          "forecasthub-v1": 521,
+          "frequency": 466,
+          "shrink-v1": 501,
+          "cn-volume-v1": 462
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 237,
+              "hits": {
+                "forecasthub-v1": 97,
+                "frequency": 109,
+                "shrink-v1": 91,
+                "cn-volume-v1": 109
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5826446280991735,
+                "balanced": 0.5270691609977324,
+                "brier": 0.25036502010935124
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.2587484602646287
+              },
+              "frequency": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.2587484602646287
+              },
+              "always-up": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.5950413223140496
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 479,
+              "hits": {
+                "forecasthub-v1": 236,
+                "frequency": 209,
+                "shrink-v1": 222,
+                "cn-volume-v1": 209
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.628099173553719,
+                "balanced": 0.560374149659864,
+                "brier": 0.2372008162990124
+              },
+              "adaptive-v1": {
+                "accuracy": 0.628099173553719,
+                "balanced": 0.560374149659864,
+                "brier": 0.2372008162990124
+              },
+              "frequency": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.2538528517028955
+              },
+              "always-up": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.5950413223140496
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 721,
+              "hits": {
+                "forecasthub-v1": 385,
+                "frequency": 310,
+                "shrink-v1": 366,
+                "cn-volume-v1": 309
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.5504201680672269,
+                "balanced": 0.4979674796747967,
+                "brier": 0.2548497870791218
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5504201680672269,
+                "balanced": 0.4979674796747967,
+                "brier": 0.2548497870791218
+              },
+              "frequency": {
+                "accuracy": 0.6554621848739496,
+                "balanced": 0.5,
+                "brier": 0.24632728519057326
+              },
+              "always-up": {
+                "accuracy": 0.6554621848739496,
+                "balanced": 0.5,
+                "brier": 0.3445378151260504
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 722,
+          "forecasthub-v1": {
+            "accuracy": 0.5872576177285319,
+            "balanced": 0.5831311425061425,
+            "brier": 0.2474309996338712
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5277008310249307,
+            "balanced": 0.530205773955774,
+            "brier": 0.2502409615695736
+          },
+          "frequency": {
+            "accuracy": 0.48753462603878117,
+            "balanced": 0.5,
+            "brier": 0.253013035140578
+          },
+          "always-up": {
+            "accuracy": 0.48753462603878117,
+            "balanced": 0.5,
+            "brier": 0.5124653739612188
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.6413793103448275,
+            "balanced": 0.6232638888888888,
+            "brier": 0.2423846212662138
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5310344827586206,
+            "balanced": 0.5441743827160493,
+            "brier": 0.25023998708585327
+          },
+          "frequency": {
+            "accuracy": 0.4413793103448276,
+            "balanced": 0.5,
+            "brier": 0.25530480815441936
+          },
+          "always-up": {
+            "accuracy": 0.4413793103448276,
+            "balanced": 0.5,
+            "brier": 0.5586206896551724
+          }
+        },
+        "lower": [
+          -0.01939603498056562,
+          -0.024278799496363097
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "shrink-v1",
+            "ready": true,
+            "n": 237,
+            "hits": {
+              "forecasthub-v1": 145,
+              "frequency": 98,
+              "shrink-v1": 156,
+              "cn-volume-v1": 98
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.3445378151260504,
+              "balanced": 0.5,
+              "brier": 0.2846266840565336
+            },
+            "adaptive-v1": {
+              "accuracy": 0.3487394957983193,
+              "balanced": 0.5003126954346466,
+              "brier": 0.25996034921930367
+            },
+            "frequency": {
+              "accuracy": 0.6554621848739496,
+              "balanced": 0.5,
+              "brier": 0.24249520748051048
+            },
+            "always-up": {
+              "accuracy": 0.6554621848739496,
+              "balanced": 0.5,
+              "brier": 0.3445378151260504
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 959,
+        "hits": {
+          "forecasthub-v1": 524,
+          "frequency": 379,
+          "shrink-v1": 497,
+          "cn-volume-v1": 351
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 232,
+              "hits": {
+                "forecasthub-v1": 101,
+                "frequency": 99,
+                "shrink-v1": 78,
+                "cn-volume-v1": 99
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6694214876033058,
+                "balanced": 0.5544090056285178,
+                "brier": 0.2297903455313843
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6694214876033058,
+                "balanced": 0.5544090056285178,
+                "brier": 0.2297903455313843
+              },
+              "frequency": {
+                "accuracy": 0.32231404958677684,
+                "balanced": 0.5,
+                "brier": 0.2627206613883767
+              },
+              "always-up": {
+                "accuracy": 0.32231404958677684,
+                "balanced": 0.5,
+                "brier": 0.6776859504132231
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 474,
+              "hits": {
+                "forecasthub-v1": 259,
+                "frequency": 184,
+                "shrink-v1": 235,
+                "cn-volume-v1": 185
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6033057851239669,
+                "balanced": 0.5291375291375291,
+                "brier": 0.2532593341190041
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6033057851239669,
+                "balanced": 0.5291375291375291,
+                "brier": 0.2532593341190041
+              },
+              "frequency": {
+                "accuracy": 0.44214876033057854,
+                "balanced": 0.47824397824397824,
+                "brier": 0.25210239183177396
+              },
+              "always-up": {
+                "accuracy": 0.4090909090909091,
+                "balanced": 0.5,
+                "brier": 0.5909090909090909
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 716,
+              "hits": {
+                "forecasthub-v1": 402,
+                "frequency": 289,
+                "shrink-v1": 377,
+                "cn-volume-v1": 265
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.48068669527896996,
+                "balanced": 0.39096746575342467,
+                "brier": 0.27168792900814165
+              },
+              "adaptive-v1": {
+                "accuracy": 0.48068669527896996,
+                "balanced": 0.39096746575342467,
+                "brier": 0.27168792900814165
+              },
+              "frequency": {
+                "accuracy": 0.3648068669527897,
+                "balanced": 0.4257705479452055,
+                "brier": 0.25195388700038207
+              },
+              "always-up": {
+                "accuracy": 0.6866952789699571,
+                "balanced": 0.5,
+                "brier": 0.3133047210300429
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 717,
+          "forecasthub-v1": {
+            "accuracy": 0.5857740585774058,
+            "balanced": 0.5746251756988912,
+            "brier": 0.2513267920980349
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5857740585774058,
+            "balanced": 0.5746251756988912,
+            "brier": 0.2513267920980349
+          },
+          "frequency": {
+            "accuracy": 0.37656903765690375,
+            "balanced": 0.38665859753240667,
+            "brier": 0.25563798403119314
+          },
+          "always-up": {
+            "accuracy": 0.4700139470013947,
+            "balanced": 0.5,
+            "brier": 0.5299860529986054
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.5555555555555556,
+            "balanced": 0.549034749034749,
+            "brier": 0.25707735426583334
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5555555555555556,
+            "balanced": 0.549034749034749,
+            "brier": 0.25707735426583334
+          },
+          "frequency": {
+            "accuracy": 0.3472222222222222,
+            "balanced": 0.35173745173745175,
+            "brier": 0.25534165834001565
+          },
+          "always-up": {
+            "accuracy": 0.4861111111111111,
+            "balanced": 0.5,
+            "brier": 0.5138888888888888
+          }
+        },
+        "lower": [
+          -0.0572470234857464,
+          0.0
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 133,
+              "frequency": 99,
+              "shrink-v1": 133,
+              "cn-volume-v1": 85
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.3133047210300429,
+              "balanced": 0.5,
+              "brier": 0.34577405489532187
+            },
+            "adaptive-v1": {
+              "accuracy": 0.3133047210300429,
+              "balanced": 0.5,
+              "brier": 0.34577405489532187
+            },
+            "frequency": {
+              "accuracy": 0.6866952789699571,
+              "balanced": 0.5,
+              "brier": 0.24415223893195606
+            },
+            "always-up": {
+              "accuracy": 0.6866952789699571,
+              "balanced": 0.5,
+              "brier": 0.3133047210300429
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 949,
+        "hits": {
+          "forecasthub-v1": 481,
+          "frequency": 312,
+          "shrink-v1": 416,
+          "cn-volume-v1": 347
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 222,
+              "hits": {
+                "forecasthub-v1": 90,
+                "frequency": 87,
+                "shrink-v1": 36,
+                "cn-volume-v1": 87
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.71900826446281,
+                "balanced": 0.5491702228544334,
+                "brier": 0.2019199639405785
+              },
+              "adaptive-v1": {
+                "accuracy": 0.71900826446281,
+                "balanced": 0.5491702228544334,
+                "brier": 0.2019199639405785
+              },
+              "frequency": {
+                "accuracy": 0.23553719008264462,
+                "balanced": 0.5,
+                "brier": 0.27378857914117954
+              },
+              "always-up": {
+                "accuracy": 0.23553719008264462,
+                "balanced": 0.5,
+                "brier": 0.7644628099173554
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 464,
+              "hits": {
+                "forecasthub-v1": 255,
+                "frequency": 155,
+                "shrink-v1": 198,
+                "cn-volume-v1": 183
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5537190082644629,
+                "balanced": 0.45464347326049454,
+                "brier": 0.27643928331585127
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5537190082644629,
+                "balanced": 0.45464347326049454,
+                "brier": 0.27643928331585127
+              },
+              "frequency": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.43782346175963194,
+                "brier": 0.2529489422862924
+              },
+              "always-up": {
+                "accuracy": 0.3884297520661157,
+                "balanced": 0.5,
+                "brier": 0.6115702479338843
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 706,
+              "hits": {
+                "forecasthub-v1": 391,
+                "frequency": 235,
+                "shrink-v1": 327,
+                "cn-volume-v1": 258
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.32286995515695066,
+                "balanced": 0.2620170506076547,
+                "brier": 0.3090025208083049
+              },
+              "adaptive-v1": {
+                "accuracy": 0.32286995515695066,
+                "balanced": 0.2620170506076547,
+                "brier": 0.3090025208083049
+              },
+              "frequency": {
+                "accuracy": 0.2645739910313901,
+                "balanced": 0.34423181570832573,
+                "brier": 0.2552062192551004
+              },
+              "always-up": {
+                "accuracy": 0.6681614349775785,
+                "balanced": 0.5,
+                "brier": 0.33183856502242154
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 707,
+          "forecasthub-v1": {
+            "accuracy": 0.5374823196605375,
+            "balanced": 0.5018837018837019,
+            "brier": 0.26120297026351913
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5374823196605375,
+            "balanced": 0.5018837018837019,
+            "brier": 0.26120297026351913
+          },
+          "frequency": {
+            "accuracy": 0.3026874115983027,
+            "balanced": 0.318984438984439,
+            "brier": 0.26079415428477454
+          },
+          "always-up": {
+            "accuracy": 0.4243281471004243,
+            "balanced": 0.5,
+            "brier": 0.5756718528995757
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5625,
+            "brier": 0.2508248958031111
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5625,
+            "brier": 0.2508248958031111
+          },
+          "frequency": {
+            "accuracy": 0.2777777777777778,
+            "balanced": 0.29375,
+            "brier": 0.2640000179498718
+          },
+          "always-up": {
+            "accuracy": 0.4444444444444444,
+            "balanced": 0.5,
+            "brier": 0.5555555555555556
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 222,
+            "hits": {
+              "forecasthub-v1": 130,
+              "frequency": 92,
+              "shrink-v1": 130,
+              "cn-volume-v1": 76
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.33183856502242154,
+              "balanced": 0.5,
+              "brier": 0.3267185853547041
+            },
+            "adaptive-v1": {
+              "accuracy": 0.33183856502242154,
+              "balanced": 0.5,
+              "brier": 0.3267185853547041
+            },
+            "frequency": {
+              "accuracy": 0.6681614349775785,
+              "balanced": 0.5,
+              "brier": 0.24343070993331295
+            },
+            "always-up": {
+              "accuracy": 0.6681614349775785,
+              "balanced": 0.5,
+              "brier": 0.33183856502242154
+            }
+          }
+        }
+      }
+    },
+    "checksum": "afd753acd01707ba311cff627e24458886629d8b248fcf5eb000867c9b19bc53"
+  },
+  "CN.000300:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "7379317e7f295d910ad4bcac933ec89658fb9d2afd7a0b189fd51950897c0012",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 964,
+        "hits": {
+          "forecasthub-v1": 497,
+          "frequency": 440,
+          "shrink-v1": 479,
+          "cn-volume-v1": 431
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 237,
+              "hits": {
+                "forecasthub-v1": 112,
+                "frequency": 95,
+                "shrink-v1": 110,
+                "cn-volume-v1": 95
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5330578512396694,
+                "balanced": 0.5006302521008403,
+                "brier": 0.24799715748445456
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5330578512396694,
+                "balanced": 0.5006302521008403,
+                "brier": 0.24799715748445456
+              },
+              "frequency": {
+                "accuracy": 0.4214876033057851,
+                "balanced": 0.5,
+                "brier": 0.25603416242912
+              },
+              "always-up": {
+                "accuracy": 0.4214876033057851,
+                "balanced": 0.5,
+                "brier": 0.5785123966942148
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 479,
+              "hits": {
+                "forecasthub-v1": 239,
+                "frequency": 199,
+                "shrink-v1": 227,
+                "cn-volume-v1": 204
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5330578512396694,
+                "balanced": 0.501306650161612,
+                "brier": 0.25931010015973144
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5330578512396694,
+                "balanced": 0.501306650161612,
+                "brier": 0.25931010015973144
+              },
+              "frequency": {
+                "accuracy": 0.45867768595041325,
+                "balanced": 0.5,
+                "brier": 0.2513858863641657
+              },
+              "always-up": {
+                "accuracy": 0.45867768595041325,
+                "balanced": 0.5,
+                "brier": 0.5413223140495868
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 721,
+              "hits": {
+                "forecasthub-v1": 366,
+                "frequency": 313,
+                "shrink-v1": 349,
+                "cn-volume-v1": 314
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.5336134453781513,
+                "balanced": 0.4531058751529988,
+                "brier": 0.2527516472672983
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5336134453781513,
+                "balanced": 0.4531058751529988,
+                "brier": 0.2527516472672983
+              },
+              "frequency": {
+                "accuracy": 0.5336134453781513,
+                "balanced": 0.4278610771113831,
+                "brier": 0.24932048950398966
+              },
+              "always-up": {
+                "accuracy": 0.6386554621848739,
+                "balanced": 0.5,
+                "brier": 0.36134453781512604
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 722,
+          "forecasthub-v1": {
+            "accuracy": 0.5332409972299169,
+            "balanced": 0.5344269214535129,
+            "brier": 0.253356299722313
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5332409972299169,
+            "balanced": 0.5344269214535129,
+            "brier": 0.253356299722313
+          },
+          "frequency": {
+            "accuracy": 0.4709141274238227,
+            "balanced": 0.46587621349909825,
+            "brier": 0.2522630586010037
+          },
+          "always-up": {
+            "accuracy": 0.5055401662049861,
+            "balanced": 0.5,
+            "brier": 0.49445983379501385
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.5655172413793104,
+            "balanced": 0.5663051750380518,
+            "brier": 0.24925932266155174
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5655172413793104,
+            "balanced": 0.5663051750380518,
+            "brier": 0.24925932266155174
+          },
+          "frequency": {
+            "accuracy": 0.47586206896551725,
+            "balanced": 0.47269786910197864,
+            "brier": 0.25188814360420986
+          },
+          "always-up": {
+            "accuracy": 0.503448275862069,
+            "balanced": 0.5,
+            "brier": 0.496551724137931
+          }
+        },
+        "lower": [
+          -0.028579931479439036,
+          0.0
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 237,
+            "hits": {
+              "forecasthub-v1": 129,
+              "frequency": 111,
+              "shrink-v1": 128,
+              "cn-volume-v1": 90
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.40756302521008403,
+              "balanced": 0.5185128518971848,
+              "brier": 0.2826126257756638
+            },
+            "adaptive-v1": {
+              "accuracy": 0.40756302521008403,
+              "balanced": 0.5185128518971848,
+              "brier": 0.2826126257756638
+            },
+            "frequency": {
+              "accuracy": 0.6386554621848739,
+              "balanced": 0.5,
+              "brier": 0.2442696566319373
+            },
+            "always-up": {
+              "accuracy": 0.6386554621848739,
+              "balanced": 0.5,
+              "brier": 0.36134453781512604
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 959,
+        "hits": {
+          "forecasthub-v1": 549,
+          "frequency": 360,
+          "shrink-v1": 495,
+          "cn-volume-v1": 356
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 232,
+              "hits": {
+                "forecasthub-v1": 135,
+                "frequency": 87,
+                "shrink-v1": 104,
+                "cn-volume-v1": 87
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.47599880739415623,
+                "brier": 0.24210558301606197
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.47599880739415623,
+                "brier": 0.24210558301606197
+              },
+              "frequency": {
+                "accuracy": 0.35537190082644626,
+                "balanced": 0.5,
+                "brier": 0.2633461828840108
+              },
+              "always-up": {
+                "accuracy": 0.35537190082644626,
+                "balanced": 0.5,
+                "brier": 0.6446280991735537
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 474,
+              "hits": {
+                "forecasthub-v1": 271,
+                "frequency": 179,
+                "shrink-v1": 226,
+                "cn-volume-v1": 185
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6115702479338843,
+                "balanced": 0.5485294117647058,
+                "brier": 0.2647843997063967
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6115702479338843,
+                "balanced": 0.5485294117647058,
+                "brier": 0.2647843997063967
+              },
+              "frequency": {
+                "accuracy": 0.41735537190082644,
+                "balanced": 0.4631652661064426,
+                "brier": 0.2522698722553592
+              },
+              "always-up": {
+                "accuracy": 0.4214876033057851,
+                "balanced": 0.5,
+                "brier": 0.5785123966942148
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 716,
+              "hits": {
+                "forecasthub-v1": 417,
+                "frequency": 273,
+                "shrink-v1": 371,
+                "cn-volume-v1": 259
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.5278969957081545,
+                "balanced": 0.476409666283084,
+                "brier": 0.2520268230072618
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5278969957081545,
+                "balanced": 0.476409666283084,
+                "brier": 0.2520268230072618
+              },
+              "frequency": {
+                "accuracy": 0.33047210300429186,
+                "balanced": 0.4411063619924379,
+                "brier": 0.254502638541404
+              },
+              "always-up": {
+                "accuracy": 0.6609442060085837,
+                "balanced": 0.5,
+                "brier": 0.33905579399141633
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 717,
+          "forecasthub-v1": {
+            "accuracy": 0.5760111576011158,
+            "balanced": 0.566233918128655,
+            "brier": 0.2529841360941799
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5760111576011158,
+            "balanced": 0.566233918128655,
+            "brier": 0.2529841360941799
+          },
+          "frequency": {
+            "accuracy": 0.3682008368200837,
+            "balanced": 0.3749005847953216,
+            "brier": 0.25673389138615715
+          },
+          "always-up": {
+            "accuracy": 0.4769874476987448,
+            "balanced": 0.5,
+            "brier": 0.5230125523012552
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5833333333333334,
+            "brier": 0.2588480999434167
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5833333333333334,
+            "brier": 0.2588480999434167
+          },
+          "frequency": {
+            "accuracy": 0.4027777777777778,
+            "balanced": 0.4027777777777778,
+            "brier": 0.25588222695153384
+          },
+          "always-up": {
+            "accuracy": 0.5,
+            "balanced": 0.5,
+            "brier": 0.5
+          }
+        },
+        "lower": [
+          -0.0759382777737578,
+          0.0
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 130,
+              "frequency": 102,
+              "shrink-v1": 130,
+              "cn-volume-v1": 80
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.33905579399141633,
+              "balanced": 0.5,
+              "brier": 0.304174600314588
+            },
+            "adaptive-v1": {
+              "accuracy": 0.33905579399141633,
+              "balanced": 0.5,
+              "brier": 0.304174600314588
+            },
+            "frequency": {
+              "accuracy": 0.6609442060085837,
+              "balanced": 0.5,
+              "brier": 0.2420569083690992
+            },
+            "always-up": {
+              "accuracy": 0.6609442060085837,
+              "balanced": 0.5,
+              "brier": 0.33905579399141633
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 949,
+        "hits": {
+          "forecasthub-v1": 527,
+          "frequency": 336,
+          "shrink-v1": 474,
+          "cn-volume-v1": 399
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 222,
+              "hits": {
+                "forecasthub-v1": 139,
+                "frequency": 75,
+                "shrink-v1": 111,
+                "cn-volume-v1": 74
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6859504132231405,
+                "balanced": 0.5167176067426137,
+                "brier": 0.20870345473542562
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6859504132231405,
+                "balanced": 0.5167176067426137,
+                "brier": 0.20870345473542562
+              },
+              "frequency": {
+                "accuracy": 0.24380165289256198,
+                "balanced": 0.5,
+                "brier": 0.26281989427825014
+              },
+              "always-up": {
+                "accuracy": 0.24380165289256198,
+                "balanced": 0.5,
+                "brier": 0.756198347107438
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 464,
+              "hits": {
+                "forecasthub-v1": 289,
+                "frequency": 151,
+                "shrink-v1": 247,
+                "cn-volume-v1": 225
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5495867768595041,
+                "balanced": 0.4972946725860155,
+                "brier": 0.30163821632139254
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5495867768595041,
+                "balanced": 0.4972946725860155,
+                "brier": 0.30163821632139254
+              },
+              "frequency": {
+                "accuracy": 0.49586776859504134,
+                "balanced": 0.45990566037735847,
+                "brier": 0.24941339110247793
+              },
+              "always-up": {
+                "accuracy": 0.4380165289256198,
+                "balanced": 0.5,
+                "brier": 0.5619834710743802
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 706,
+              "hits": {
+                "forecasthub-v1": 422,
+                "frequency": 252,
+                "shrink-v1": 379,
+                "cn-volume-v1": 315
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.38565022421524664,
+                "balanced": 0.3217865566037736,
+                "brier": 0.28891757546413444
+              },
+              "adaptive-v1": {
+                "accuracy": 0.38565022421524664,
+                "balanced": 0.3217865566037736,
+                "brier": 0.28891757546413444
+              },
+              "frequency": {
+                "accuracy": 0.28699551569506726,
+                "balanced": 0.5,
+                "brier": 0.267804189608935
+              },
+              "always-up": {
+                "accuracy": 0.7130044843049327,
+                "balanced": 0.5,
+                "brier": 0.28699551569506726
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 707,
+          "forecasthub-v1": {
+            "accuracy": 0.5445544554455446,
+            "balanced": 0.5249572897527641,
+            "brier": 0.2658151396382631
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5445544554455446,
+            "balanced": 0.5249572897527641,
+            "brier": 0.2658151396382631
+          },
+          "frequency": {
+            "accuracy": 0.3437057991513437,
+            "balanced": 0.3355373432614512,
+            "brier": 0.2598030966689232
+          },
+          "always-up": {
+            "accuracy": 0.4582743988684583,
+            "balanced": 0.5,
+            "brier": 0.5417256011315418
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5833333333333333,
+            "brier": 0.2574330775658056
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5833333333333334,
+            "balanced": 0.5833333333333333,
+            "brier": 0.2574330775658056
+          },
+          "frequency": {
+            "accuracy": 0.3611111111111111,
+            "balanced": 0.3611111111111111,
+            "brier": 0.25837366659257205
+          },
+          "always-up": {
+            "accuracy": 0.5,
+            "balanced": 0.5,
+            "brier": 0.5
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 222,
+            "hits": {
+              "forecasthub-v1": 116,
+              "frequency": 106,
+              "shrink-v1": 116,
+              "cn-volume-v1": 80
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.28699551569506726,
+              "balanced": 0.5,
+              "brier": 0.36503201410941705
+            },
+            "adaptive-v1": {
+              "accuracy": 0.28699551569506726,
+              "balanced": 0.5,
+              "brier": 0.36503201410941705
+            },
+            "frequency": {
+              "accuracy": 0.7130044843049327,
+              "balanced": 0.5,
+              "brier": 0.2487083547456776
+            },
+            "always-up": {
+              "accuracy": 0.7130044843049327,
+              "balanced": 0.5,
+              "brier": 0.28699551569506726
+            }
+          }
+        }
+      }
+    },
+    "checksum": "208590e778a991bddb07836ae16a80a3fd3a8065cd21899d2950495ceb27031e"
+  },
+  "CN.399006:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "1169cc6a6f9f54299a0e76c0c33aa2321755308da6c0f87a29de2f7efde6af2c",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 964,
+        "hits": {
+          "forecasthub-v1": 521,
+          "frequency": 473,
+          "shrink-v1": 507,
+          "cn-volume-v1": 479
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 237,
+              "hits": {
+                "forecasthub-v1": 129,
+                "frequency": 107,
+                "shrink-v1": 115,
+                "cn-volume-v1": 114
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5950413223140496,
+                "balanced": 0.5155517067186259,
+                "brier": 0.24375241425850824
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5950413223140496,
+                "balanced": 0.5155517067186259,
+                "brier": 0.24375241425850824
+              },
+              "frequency": {
+                "accuracy": 0.4214876033057851,
+                "balanced": 0.49787111207332035,
+                "brier": 0.2514642822963309
+              },
+              "always-up": {
+                "accuracy": 0.384297520661157,
+                "balanced": 0.5,
+                "brier": 0.6157024793388429
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 479,
+              "hits": {
+                "forecasthub-v1": 271,
+                "frequency": 210,
+                "shrink-v1": 257,
+                "cn-volume-v1": 257
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5495867768595041,
+                "balanced": 0.4883053221288515,
+                "brier": 0.2524493508070992
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5495867768595041,
+                "balanced": 0.4883053221288515,
+                "brier": 0.2524493508070992
+              },
+              "frequency": {
+                "accuracy": 0.5785123966942148,
+                "balanced": 0.5,
+                "brier": 0.24956625406135635
+              },
+              "always-up": {
+                "accuracy": 0.4214876033057851,
+                "balanced": 0.5,
+                "brier": 0.5785123966942148
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 721,
+              "hits": {
+                "forecasthub-v1": 405,
+                "frequency": 348,
+                "shrink-v1": 389,
+                "cn-volume-v1": 358
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.4789915966386555,
+                "balanced": 0.4052937576499388,
+                "brier": 0.2558147934312857
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4789915966386555,
+                "balanced": 0.4052937576499388,
+                "brier": 0.2558147934312857
+              },
+              "frequency": {
+                "accuracy": 0.5042016806722689,
+                "balanced": 0.5133873929008568,
+                "brier": 0.25063755717563196
+              },
+              "always-up": {
+                "accuracy": 0.6386554621848739,
+                "balanced": 0.5,
+                "brier": 0.36134453781512604
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 722,
+          "forecasthub-v1": {
+            "accuracy": 0.5415512465373962,
+            "balanced": 0.535104707012488,
+            "brier": 0.25064369526665237
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5415512465373962,
+            "balanced": 0.535104707012488,
+            "brier": 0.25064369526665237
+          },
+          "frequency": {
+            "accuracy": 0.5013850415512465,
+            "balanced": 0.498804995196926,
+            "brier": 0.25055557951019486
+          },
+          "always-up": {
+            "accuracy": 0.4806094182825485,
+            "balanced": 0.5,
+            "brier": 0.5193905817174516
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.5448275862068965,
+            "balanced": 0.5353323147440794,
+            "brier": 0.245438430187
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5448275862068965,
+            "balanced": 0.5353323147440794,
+            "brier": 0.245438430187
+          },
+          "frequency": {
+            "accuracy": 0.5310344827586206,
+            "balanced": 0.527501909854851,
+            "brier": 0.2501266148120667
+          },
+          "always-up": {
+            "accuracy": 0.4689655172413793,
+            "balanced": 0.5,
+            "brier": 0.5310344827586206
+          }
+        },
+        "lower": [
+          -0.02110037425676759,
+          0.0
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 237,
+            "hits": {
+              "forecasthub-v1": 140,
+              "frequency": 135,
+              "shrink-v1": 138,
+              "cn-volume-v1": 99
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.4117647058823529,
+              "balanced": 0.49908200734394126,
+              "brier": 0.27919752089485295
+            },
+            "adaptive-v1": {
+              "accuracy": 0.4117647058823529,
+              "balanced": 0.49908200734394126,
+              "brier": 0.27919752089485295
+            },
+            "frequency": {
+              "accuracy": 0.36134453781512604,
+              "balanced": 0.5,
+              "brier": 0.2521348646642001
+            },
+            "always-up": {
+              "accuracy": 0.6386554621848739,
+              "balanced": 0.5,
+              "brier": 0.36134453781512604
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 959,
+        "hits": {
+          "forecasthub-v1": 529,
+          "frequency": 452,
+          "shrink-v1": 517,
+          "cn-volume-v1": 405
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 232,
+              "hits": {
+                "forecasthub-v1": 129,
+                "frequency": 89,
+                "shrink-v1": 121,
+                "cn-volume-v1": 89
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5950413223140496,
+                "balanced": 0.4625412161644046,
+                "brier": 0.2432031220331653
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5950413223140496,
+                "balanced": 0.4625412161644046,
+                "brier": 0.2432031220331653
+              },
+              "frequency": {
+                "accuracy": 0.35537190082644626,
+                "balanced": 0.5063262019783759,
+                "brier": 0.2552070335581344
+              },
+              "always-up": {
+                "accuracy": 0.3347107438016529,
+                "balanced": 0.5,
+                "brier": 0.6652892561983471
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 474,
+              "hits": {
+                "forecasthub-v1": 265,
+                "frequency": 177,
+                "shrink-v1": 258,
+                "cn-volume-v1": 185
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.4898479004439269,
+                "brier": 0.24783240914684712
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.4898479004439269,
+                "brier": 0.24783240914684712
+              },
+              "frequency": {
+                "accuracy": 0.6239669421487604,
+                "balanced": 0.5,
+                "brier": 0.24963811328344565
+              },
+              "always-up": {
+                "accuracy": 0.3760330578512397,
+                "balanced": 0.5,
+                "brier": 0.6239669421487604
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 716,
+              "hits": {
+                "forecasthub-v1": 411,
+                "frequency": 326,
+                "shrink-v1": 401,
+                "cn-volume-v1": 290
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.4892703862660944,
+                "balanced": 0.4461697722567287,
+                "brier": 0.24850747638960086
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4892703862660944,
+                "balanced": 0.4461697722567287,
+                "brier": 0.24850747638960086
+              },
+              "frequency": {
+                "accuracy": 0.4978540772532189,
+                "balanced": 0.5253191856452726,
+                "brier": 0.2508412003326992
+              },
+              "always-up": {
+                "accuracy": 0.6909871244635193,
+                "balanced": 0.5,
+                "brier": 0.3090128755364807
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 717,
+          "forecasthub-v1": {
+            "accuracy": 0.5578800557880056,
+            "balanced": 0.5415728228228228,
+            "brier": 0.24648931735612276
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5578800557880056,
+            "balanced": 0.5415728228228228,
+            "brier": 0.24648931735612276
+          },
+          "frequency": {
+            "accuracy": 0.49232914923291493,
+            "balanced": 0.48974756006006004,
+            "brier": 0.25190868230569213
+          },
+          "always-up": {
+            "accuracy": 0.46443514644351463,
+            "balanced": 0.5,
+            "brier": 0.5355648535564853
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.5,
+            "balanced": 0.4860681114551083,
+            "brier": 0.25904512854005557
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5,
+            "balanced": 0.4860681114551083,
+            "brier": 0.25904512854005557
+          },
+          "frequency": {
+            "accuracy": 0.4444444444444444,
+            "balanced": 0.44272445820433437,
+            "brier": 0.2532269818842289
+          },
+          "always-up": {
+            "accuracy": 0.4722222222222222,
+            "balanced": 0.5,
+            "brier": 0.5277777777777778
+          }
+        },
+        "lower": [
+          -0.05453061633437638,
+          0.0
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 141,
+              "frequency": 141,
+              "shrink-v1": 141,
+              "cn-volume-v1": 91
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.351931330472103,
+              "balanced": 0.531055900621118,
+              "brier": 0.2967361490242318
+            },
+            "adaptive-v1": {
+              "accuracy": 0.351931330472103,
+              "balanced": 0.531055900621118,
+              "brier": 0.2967361490242318
+            },
+            "frequency": {
+              "accuracy": 0.3090128755364807,
+              "balanced": 0.5,
+              "brier": 0.25053215209139285
+            },
+            "always-up": {
+              "accuracy": 0.6909871244635193,
+              "balanced": 0.5,
+              "brier": 0.3090128755364807
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "forecasthub-v1",
+        "ready": true,
+        "n": 949,
+        "hits": {
+          "forecasthub-v1": 512,
+          "frequency": 489,
+          "shrink-v1": 512,
+          "cn-volume-v1": 463
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 222,
+              "hits": {
+                "forecasthub-v1": 127,
+                "frequency": 79,
+                "shrink-v1": 118,
+                "cn-volume-v1": 76
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.731404958677686,
+                "balanced": 0.4927848575712144,
+                "brier": 0.2083941561446901
+              },
+              "adaptive-v1": {
+                "accuracy": 0.731404958677686,
+                "balanced": 0.4927848575712144,
+                "brier": 0.2083941561446901
+              },
+              "frequency": {
+                "accuracy": 0.6942148760330579,
+                "balanced": 0.5568778110944528,
+                "brier": 0.2451758308891673
+              },
+              "always-up": {
+                "accuracy": 0.2396694214876033,
+                "balanced": 0.5,
+                "brier": 0.7603305785123967
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 464,
+              "hits": {
+                "forecasthub-v1": 287,
+                "frequency": 246,
+                "shrink-v1": 278,
+                "cn-volume-v1": 231
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.4793388429752066,
+                "balanced": 0.4125566893424036,
+                "brier": 0.29029862323362393
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4793388429752066,
+                "balanced": 0.4125566893424036,
+                "brier": 0.29029862323362393
+              },
+              "frequency": {
+                "accuracy": 0.5950413223140496,
+                "balanced": 0.5,
+                "brier": 0.24871075910451027
+              },
+              "always-up": {
+                "accuracy": 0.4049586776859504,
+                "balanced": 0.5,
+                "brier": 0.5950413223140496
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "forecasthub-v1",
+              "ready": true,
+              "n": 706,
+              "hits": {
+                "forecasthub-v1": 421,
+                "frequency": 390,
+                "shrink-v1": 411,
+                "cn-volume-v1": 375
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.3991031390134529,
+                "balanced": 0.39360119047619047,
+                "brier": 0.2588692506381435
+              },
+              "adaptive-v1": {
+                "accuracy": 0.3991031390134529,
+                "balanced": 0.39360119047619047,
+                "brier": 0.2588692506381435
+              },
+              "frequency": {
+                "accuracy": 0.3542600896860987,
+                "balanced": 0.5451884920634921,
+                "brier": 0.2568694180774058
+              },
+              "always-up": {
+                "accuracy": 0.7174887892376681,
+                "balanced": 0.5,
+                "brier": 0.2825112107623318
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 707,
+          "forecasthub-v1": {
+            "accuracy": 0.5403111739745403,
+            "balanced": 0.5106469940755609,
+            "brier": 0.25235006435906365
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5403111739745403,
+            "balanced": 0.5106469940755609,
+            "brier": 0.25235006435906365
+          },
+          "frequency": {
+            "accuracy": 0.553041018387553,
+            "balanced": 0.5103192074848651,
+            "brier": 0.25007416550174183
+          },
+          "always-up": {
+            "accuracy": 0.44695898161244696,
+            "balanced": 0.5,
+            "brier": 0.553041018387553
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5464396284829721,
+            "brier": 0.2665484230163333
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5464396284829721,
+            "brier": 0.2665484230163333
+          },
+          "frequency": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5495356037151703,
+            "brier": 0.2522441364808228
+          },
+          "always-up": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5,
+            "brier": 0.4722222222222222
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 222,
+            "hits": {
+              "forecasthub-v1": 124,
+              "frequency": 124,
+              "shrink-v1": 124,
+              "cn-volume-v1": 124
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.3004484304932735,
+              "balanced": 0.5125,
+              "brier": 0.33326650422149784
+            },
+            "adaptive-v1": {
+              "accuracy": 0.3004484304932735,
+              "balanced": 0.5125,
+              "brier": 0.33326650422149784
+            },
+            "frequency": {
+              "accuracy": 0.2825112107623318,
+              "balanced": 0.5,
+              "brier": 0.2632559685577713
+            },
+            "always-up": {
+              "accuracy": 0.7174887892376681,
+              "balanced": 0.5,
+              "brier": 0.2825112107623318
+            }
+          }
+        }
+      }
+    },
+    "checksum": "87183e56bed53ccef0b83db3971f57dbbec4376633a79b493036d4302a6245d8"
+  },
+  "CN.000688:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "87e39864c7d4f7b79ac4e5783102170c501387037edc41c69751f340daf2b041",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "cn-volume-v1",
+        "ready": true,
+        "n": 964,
+        "hits": {
+          "forecasthub-v1": 478,
+          "frequency": 482,
+          "shrink-v1": 485,
+          "cn-volume-v1": 487
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "cn-volume-v1",
+              "ready": true,
+              "n": 237,
+              "hits": {
+                "forecasthub-v1": 100,
+                "frequency": 106,
+                "shrink-v1": 99,
+                "cn-volume-v1": 115
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.45454545454545453,
+                "balanced": 0.4499551631372008,
+                "brier": 0.2621103727777149
+              },
+              "adaptive-v1": {
+                "accuracy": 0.49586776859504134,
+                "balanced": 0.4668552114230531,
+                "brier": 0.2495379647348992
+              },
+              "frequency": {
+                "accuracy": 0.512396694214876,
+                "balanced": 0.4909981375456991,
+                "brier": 0.2500718499835846
+              },
+              "always-up": {
+                "accuracy": 0.45041322314049587,
+                "balanced": 0.5,
+                "brier": 0.5495867768595041
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "cn-volume-v1",
+              "ready": true,
+              "n": 479,
+              "hits": {
+                "forecasthub-v1": 211,
+                "frequency": 227,
+                "shrink-v1": 213,
+                "cn-volume-v1": 232
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5702479338842975,
+                "balanced": 0.5001746175874834,
+                "brier": 0.2506087877432025
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5743801652892562,
+                "balanced": 0.5,
+                "brier": 0.24927887537946541
+              },
+              "frequency": {
+                "accuracy": 0.5743801652892562,
+                "balanced": 0.5,
+                "brier": 0.24789541070692586
+              },
+              "always-up": {
+                "accuracy": 0.4256198347107438,
+                "balanced": 0.5,
+                "brier": 0.5743801652892562
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "cn-volume-v1",
+              "ready": true,
+              "n": 721,
+              "hits": {
+                "forecasthub-v1": 347,
+                "frequency": 364,
+                "shrink-v1": 349,
+                "cn-volume-v1": 369
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.5294117647058824,
+                "balanced": 0.5350088495575221,
+                "brier": 0.25259309324655044
+              },
+              "adaptive-v1": {
+                "accuracy": 0.47478991596638653,
+                "balanced": 0.5,
+                "brier": 0.2541912786362842
+              },
+              "frequency": {
+                "accuracy": 0.47478991596638653,
+                "balanced": 0.5,
+                "brier": 0.25270018156126406
+              },
+              "always-up": {
+                "accuracy": 0.5252100840336135,
+                "balanced": 0.5,
+                "brier": 0.47478991596638653
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 722,
+          "forecasthub-v1": {
+            "accuracy": 0.518005540166205,
+            "balanced": 0.5042121083664111,
+            "brier": 0.2551179958985333
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5152354570637119,
+            "balanced": 0.4866314694207869,
+            "brier": 0.2509850410292408
+          },
+          "frequency": {
+            "accuracy": 0.5207756232686981,
+            "balanced": 0.4938610351073259,
+            "brier": 0.25020875387629415
+          },
+          "always-up": {
+            "accuracy": 0.4667590027700831,
+            "balanced": 0.5,
+            "brier": 0.5332409972299169
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.496551724137931,
+            "balanced": 0.4927674153026266,
+            "brier": 0.2589344555985241
+          },
+          "adaptive-v1": {
+            "accuracy": 0.4827586206896552,
+            "balanced": 0.473829463266083,
+            "brier": 0.2523911239511314
+          },
+          "frequency": {
+            "accuracy": 0.503448275862069,
+            "balanced": 0.49495622382946325,
+            "brier": 0.25092169267902625
+          },
+          "always-up": {
+            "accuracy": 0.4896551724137931,
+            "balanced": 0.5,
+            "brier": 0.5103448275862069
+          }
+        },
+        "lower": [
+          -0.006715846389396588,
+          -0.014912376311756962
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 237,
+            "hits": {
+              "forecasthub-v1": 134,
+              "frequency": 134,
+              "shrink-v1": 134,
+              "cn-volume-v1": 134
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.47478991596638653,
+              "balanced": 0.5,
+              "brier": 0.28809879259296634
+            },
+            "adaptive-v1": {
+              "accuracy": 0.47478991596638653,
+              "balanced": 0.5,
+              "brier": 0.28809879259296634
+            },
+            "frequency": {
+              "accuracy": 0.47478991596638653,
+              "balanced": 0.5,
+              "brier": 0.2512516701683878
+            },
+            "always-up": {
+              "accuracy": 0.5252100840336135,
+              "balanced": 0.5,
+              "brier": 0.47478991596638653
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 959,
+        "hits": {
+          "forecasthub-v1": 446,
+          "frequency": 518,
+          "shrink-v1": 478,
+          "cn-volume-v1": 482
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 232,
+              "hits": {
+                "forecasthub-v1": 122,
+                "frequency": 139,
+                "shrink-v1": 128,
+                "cn-volume-v1": 116
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.3884297520661157,
+                "balanced": 0.35169014084507044,
+                "brier": 0.2739928098028554
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.5,
+                "brier": 0.24631737260758377
+              },
+              "frequency": {
+                "accuracy": 0.5867768595041323,
+                "balanced": 0.5,
+                "brier": 0.24631737260758377
+              },
+              "always-up": {
+                "accuracy": 0.4132231404958678,
+                "balanced": 0.5,
+                "brier": 0.5867768595041323
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 474,
+              "hits": {
+                "forecasthub-v1": 206,
+                "frequency": 271,
+                "shrink-v1": 227,
+                "cn-volume-v1": 235
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5785123966942148,
+                "balanced": 0.5142857142857142,
+                "brier": 0.25336167342167765
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5661157024793388,
+                "balanced": 0.5,
+                "brier": 0.24748780087104194
+              },
+              "frequency": {
+                "accuracy": 0.5661157024793388,
+                "balanced": 0.5,
+                "brier": 0.24748780087104194
+              },
+              "always-up": {
+                "accuracy": 0.43388429752066116,
+                "balanced": 0.5,
+                "brier": 0.5661157024793388
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 716,
+              "hits": {
+                "forecasthub-v1": 346,
+                "frequency": 408,
+                "shrink-v1": 364,
+                "cn-volume-v1": 372
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.38626609442060084,
+                "balanced": 0.3557142857142857,
+                "brier": 0.26415486883818884
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4291845493562232,
+                "balanced": 0.5,
+                "brier": 0.2598497897127451
+              },
+              "frequency": {
+                "accuracy": 0.4291845493562232,
+                "balanced": 0.5,
+                "brier": 0.2598497897127451
+              },
+              "always-up": {
+                "accuracy": 0.5708154506437768,
+                "balanced": 0.5,
+                "brier": 0.4291845493562232
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 717,
+          "forecasthub-v1": {
+            "accuracy": 0.45188284518828453,
+            "balanced": 0.44232330486643456,
+            "brier": 0.26383245380702236
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5285913528591353,
+            "balanced": 0.5,
+            "brier": 0.2511099762690335
+          },
+          "frequency": {
+            "accuracy": 0.5285913528591353,
+            "balanced": 0.5,
+            "brier": 0.2511099762690335
+          },
+          "always-up": {
+            "accuracy": 0.4714086471408647,
+            "balanced": 0.5,
+            "brier": 0.5285913528591353
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.4305555555555556,
+            "balanced": 0.4184149184149184,
+            "brier": 0.2636676564521111
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5416666666666666,
+            "balanced": 0.5,
+            "brier": 0.2500299096203251
+          },
+          "frequency": {
+            "accuracy": 0.5416666666666666,
+            "balanced": 0.5,
+            "brier": 0.2500299096203251
+          },
+          "always-up": {
+            "accuracy": 0.4583333333333333,
+            "balanced": 0.5,
+            "brier": 0.5416666666666666
+          }
+        },
+        "lower": [
+          0.0,
+          -0.019294280048793844
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 127,
+              "frequency": 127,
+              "shrink-v1": 127,
+              "cn-volume-v1": 127
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.4291845493562232,
+              "balanced": 0.5,
+              "brier": 0.35079437228017596
+            },
+            "adaptive-v1": {
+              "accuracy": 0.4291845493562232,
+              "balanced": 0.5,
+              "brier": 0.35079437228017596
+            },
+            "frequency": {
+              "accuracy": 0.4291845493562232,
+              "balanced": 0.5,
+              "brier": 0.25931430085307056
+            },
+            "always-up": {
+              "accuracy": 0.5708154506437768,
+              "balanced": 0.5,
+              "brier": 0.4291845493562232
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 949,
+        "hits": {
+          "forecasthub-v1": 454,
+          "frequency": 521,
+          "shrink-v1": 459,
+          "cn-volume-v1": 498
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 222,
+              "hits": {
+                "forecasthub-v1": 102,
+                "frequency": 106,
+                "shrink-v1": 104,
+                "cn-volume-v1": 83
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6074380165289256,
+                "balanced": 0.4201216862233811,
+                "brier": 0.22856868246197112
+              },
+              "adaptive-v1": {
+                "accuracy": 0.731404958677686,
+                "balanced": 0.5,
+                "brier": 0.22996645421879028
+              },
+              "frequency": {
+                "accuracy": 0.731404958677686,
+                "balanced": 0.5,
+                "brier": 0.22996645421879028
+              },
+              "always-up": {
+                "accuracy": 0.26859504132231404,
+                "balanced": 0.5,
+                "brier": 0.731404958677686
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 464,
+              "hits": {
+                "forecasthub-v1": 241,
+                "frequency": 272,
+                "shrink-v1": 252,
+                "cn-volume-v1": 249
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5578512396694215,
+                "balanced": 0.5073244886677722,
+                "brier": 0.26504904972135945
+              },
+              "adaptive-v1": {
+                "accuracy": 0.5537190082644629,
+                "balanced": 0.5,
+                "brier": 0.24975729724696139
+              },
+              "frequency": {
+                "accuracy": 0.5537190082644629,
+                "balanced": 0.5,
+                "brier": 0.24975729724696139
+              },
+              "always-up": {
+                "accuracy": 0.4462809917355372,
+                "balanced": 0.5,
+                "brier": 0.5537190082644629
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 706,
+              "hits": {
+                "forecasthub-v1": 380,
+                "frequency": 409,
+                "shrink-v1": 389,
+                "cn-volume-v1": 386
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.2600896860986547,
+                "balanced": 0.24827302631578946,
+                "brier": 0.30764860480375783
+              },
+              "adaptive-v1": {
+                "accuracy": 0.4260089686098655,
+                "balanced": 0.5,
+                "brier": 0.2682882577940076
+              },
+              "frequency": {
+                "accuracy": 0.4260089686098655,
+                "balanced": 0.5,
+                "brier": 0.2682882577940076
+              },
+              "always-up": {
+                "accuracy": 0.5739910313901345,
+                "balanced": 0.5,
+                "brier": 0.4260089686098655
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 707,
+          "forecasthub-v1": {
+            "accuracy": 0.4809052333804809,
+            "balanced": 0.438910528124642,
+            "brier": 0.2659987695326789
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5742574257425742,
+            "balanced": 0.5,
+            "brier": 0.24882804716092727
+          },
+          "frequency": {
+            "accuracy": 0.5742574257425742,
+            "balanced": 0.5,
+            "brier": 0.24882804716092727
+          },
+          "always-up": {
+            "accuracy": 0.42574257425742573,
+            "balanced": 0.5,
+            "brier": 0.5742574257425742
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.4722222222222222,
+            "balanced": 0.456656346749226,
+            "brier": 0.2687814157327778
+          },
+          "adaptive-v1": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5,
+            "brier": 0.25728454586071947
+          },
+          "frequency": {
+            "accuracy": 0.5277777777777778,
+            "balanced": 0.5,
+            "brier": 0.25728454586071947
+          },
+          "always-up": {
+            "accuracy": 0.4722222222222222,
+            "balanced": 0.5,
+            "brier": 0.5277777777777778
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "forecasthub-v1",
+            "ready": true,
+            "n": 222,
+            "hits": {
+              "forecasthub-v1": 117,
+              "frequency": 117,
+              "shrink-v1": 117,
+              "cn-volume-v1": 117
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.4260089686098655,
+              "balanced": 0.5,
+              "brier": 0.3954917349470224
+            },
+            "adaptive-v1": {
+              "accuracy": 0.4260089686098655,
+              "balanced": 0.5,
+              "brier": 0.3954917349470224
+            },
+            "frequency": {
+              "accuracy": 0.4260089686098655,
+              "balanced": 0.5,
+              "brier": 0.26714414144610765
+            },
+            "always-up": {
+              "accuracy": 0.5739910313901345,
+              "balanced": 0.5,
+              "brier": 0.4260089686098655
+            }
+          }
+        }
+      }
+    },
+    "checksum": "94dad9b583b083deb1c1e4af243c7ab38fe213865902fabaf63e64669b099791"
+  },
+  "SH.518880:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "4ad05e504dc10f7742315d4d6669a7eb28b3a22336c5926e82b66ac27d888490",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 964,
+        "hits": {
+          "forecasthub-v1": 571,
+          "frequency": 596,
+          "shrink-v1": 591,
+          "gold-lead-v1": 596
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 237,
+              "hits": {
+                "forecasthub-v1": 117,
+                "frequency": 132,
+                "shrink-v1": 127,
+                "gold-lead-v1": 132
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.628099173553719,
+                "balanced": 0.49594155844155846,
+                "brier": 0.24104853289216943
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6363636363636364,
+                "balanced": 0.5,
+                "brier": 0.23970921248399976
+              },
+              "frequency": {
+                "accuracy": 0.6363636363636364,
+                "balanced": 0.5,
+                "brier": 0.23970921248399976
+              },
+              "always-up": {
+                "accuracy": 0.6363636363636364,
+                "balanced": 0.5,
+                "brier": 0.36363636363636365
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 479,
+              "hits": {
+                "forecasthub-v1": 267,
+                "frequency": 287,
+                "shrink-v1": 282,
+                "gold-lead-v1": 287
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.5785123966942148,
+                "balanced": 0.4812357305936073,
+                "brier": 0.24518927052624379
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6033057851239669,
+                "balanced": 0.5,
+                "brier": 0.2415210723315035
+              },
+              "frequency": {
+                "accuracy": 0.6033057851239669,
+                "balanced": 0.5,
+                "brier": 0.2415210723315035
+              },
+              "always-up": {
+                "accuracy": 0.6033057851239669,
+                "balanced": 0.5,
+                "brier": 0.39669421487603307
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 721,
+              "hits": {
+                "forecasthub-v1": 406,
+                "frequency": 432,
+                "shrink-v1": 427,
+                "gold-lead-v1": 432
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.6722689075630253,
+                "balanced": 0.5063291139240507,
+                "brier": 0.2284475273572773
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6680672268907563,
+                "balanced": 0.5,
+                "brier": 0.23050589750831427
+              },
+              "frequency": {
+                "accuracy": 0.6680672268907563,
+                "balanced": 0.5,
+                "brier": 0.23050589750831427
+              },
+              "always-up": {
+                "accuracy": 0.6680672268907563,
+                "balanced": 0.5,
+                "brier": 0.3319327731092437
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 722,
+          "forecasthub-v1": {
+            "accuracy": 0.6260387811634349,
+            "balanced": 0.4948101758658681,
+            "brier": 0.2382826314934737
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6357340720221607,
+            "balanced": 0.5,
+            "brier": 0.23728273203923905
+          },
+          "frequency": {
+            "accuracy": 0.6357340720221607,
+            "balanced": 0.5,
+            "brier": 0.23728273203923905
+          },
+          "always-up": {
+            "accuracy": 0.6357340720221607,
+            "balanced": 0.5,
+            "brier": 0.36426592797783935
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.6482758620689655,
+            "balanced": 0.49473684210526314,
+            "brier": 0.23201467387417934
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6551724137931034,
+            "balanced": 0.5,
+            "brier": 0.2348445765827165
+          },
+          "frequency": {
+            "accuracy": 0.6551724137931034,
+            "balanced": 0.5,
+            "brier": 0.2348445765827165
+          },
+          "always-up": {
+            "accuracy": 0.6551724137931034,
+            "balanced": 0.5,
+            "brier": 0.3448275862068966
+          }
+        },
+        "lower": [
+          0.0,
+          -0.020219289681832942
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "frequency",
+            "ready": true,
+            "n": 237,
+            "hits": {
+              "forecasthub-v1": 136,
+              "frequency": 141,
+              "shrink-v1": 139,
+              "gold-lead-v1": 141
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.6260504201680672,
+              "balanced": 0.5513494148555051,
+              "brier": 0.2378474488391891
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6680672268907563,
+              "balanced": 0.5,
+              "brier": 0.23498786890083637
+            },
+            "frequency": {
+              "accuracy": 0.6680672268907563,
+              "balanced": 0.5,
+              "brier": 0.23498786890083637
+            },
+            "always-up": {
+              "accuracy": 0.6680672268907563,
+              "balanced": 0.5,
+              "brier": 0.3319327731092437
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 959,
+        "hits": {
+          "forecasthub-v1": 576,
+          "frequency": 619,
+          "shrink-v1": 594,
+          "gold-lead-v1": 619
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 232,
+              "hits": {
+                "forecasthub-v1": 100,
+                "frequency": 125,
+                "shrink-v1": 102,
+                "gold-lead-v1": 125
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6570247933884298,
+                "balanced": 0.49425331987264115,
+                "brier": 0.23002401336777273
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6735537190082644,
+                "balanced": 0.5,
+                "brier": 0.2336104798186994
+              },
+              "frequency": {
+                "accuracy": 0.6735537190082644,
+                "balanced": 0.5,
+                "brier": 0.2336104798186994
+              },
+              "always-up": {
+                "accuracy": 0.6735537190082644,
+                "balanced": 0.5,
+                "brier": 0.32644628099173556
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 474,
+              "hits": {
+                "forecasthub-v1": 254,
+                "frequency": 290,
+                "shrink-v1": 265,
+                "gold-lead-v1": 290
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.6322314049586777,
+                "balanced": 0.48109756097560974,
+                "brier": 0.2275288597375537
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6611570247933884,
+                "balanced": 0.5,
+                "brier": 0.23209701804713673
+              },
+              "frequency": {
+                "accuracy": 0.6611570247933884,
+                "balanced": 0.5,
+                "brier": 0.23209701804713673
+              },
+              "always-up": {
+                "accuracy": 0.6611570247933884,
+                "balanced": 0.5,
+                "brier": 0.33884297520661155
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 716,
+              "hits": {
+                "forecasthub-v1": 404,
+                "frequency": 447,
+                "shrink-v1": 422,
+                "gold-lead-v1": 447
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.6952789699570815,
+                "balanced": 0.5118675013041211,
+                "brier": 0.21694196293413306
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6952789699570815,
+                "balanced": 0.5,
+                "brier": 0.22165102193360087
+              },
+              "frequency": {
+                "accuracy": 0.6952789699570815,
+                "balanced": 0.5,
+                "brier": 0.22165102193360087
+              },
+              "always-up": {
+                "accuracy": 0.6952789699570815,
+                "balanced": 0.5,
+                "brier": 0.30472103004291845
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 717,
+          "forecasthub-v1": {
+            "accuracy": 0.6610878661087866,
+            "balanced": 0.49540526128688234,
+            "brier": 0.22493064526519105
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6764295676429568,
+            "balanced": 0.5,
+            "brier": 0.2292132532692627
+          },
+          "frequency": {
+            "accuracy": 0.6764295676429568,
+            "balanced": 0.5,
+            "brier": 0.2292132532692627
+          },
+          "always-up": {
+            "accuracy": 0.6764295676429568,
+            "balanced": 0.5,
+            "brier": 0.32357043235704325
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.6527777777777778,
+            "balanced": 0.4895833333333333,
+            "brier": 0.21889195385506943
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6666666666666666,
+            "balanced": 0.5,
+            "brier": 0.2305386864441369
+          },
+          "frequency": {
+            "accuracy": 0.6666666666666666,
+            "balanced": 0.5,
+            "brier": 0.2305386864441369
+          },
+          "always-up": {
+            "accuracy": 0.6666666666666666,
+            "balanced": 0.5,
+            "brier": 0.3333333333333333
+          }
+        },
+        "lower": [
+          0.0,
+          -0.033571812304567135
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "shrink-v1",
+            "ready": true,
+            "n": 232,
+            "hits": {
+              "forecasthub-v1": 144,
+              "frequency": 150,
+              "shrink-v1": 158,
+              "gold-lead-v1": 150
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.6266094420600858,
+              "balanced": 0.5772039645279082,
+              "brier": 0.23328416446027894
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6995708154506438,
+              "balanced": 0.5228655885932881,
+              "brier": 0.2301909870107161
+            },
+            "frequency": {
+              "accuracy": 0.6952789699570815,
+              "balanced": 0.5,
+              "brier": 0.22935841509154675
+            },
+            "always-up": {
+              "accuracy": 0.6952789699570815,
+              "balanced": 0.5,
+              "brier": 0.30472103004291845
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 949,
+        "hits": {
+          "forecasthub-v1": 644,
+          "frequency": 680,
+          "shrink-v1": 671,
+          "gold-lead-v1": 680
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 222,
+              "hits": {
+                "forecasthub-v1": 113,
+                "frequency": 138,
+                "shrink-v1": 128,
+                "gold-lead-v1": 138
+              },
+              "last_target": "2022-12-30"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-29",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.7148760330578512,
+                "balanced": 0.5105645706558486,
+                "brier": 0.20323619191525621
+              },
+              "adaptive-v1": {
+                "accuracy": 0.71900826446281,
+                "balanced": 0.5,
+                "brier": 0.22639433408417126
+              },
+              "frequency": {
+                "accuracy": 0.71900826446281,
+                "balanced": 0.5,
+                "brier": 0.22639433408417126
+              },
+              "always-up": {
+                "accuracy": 0.71900826446281,
+                "balanced": 0.5,
+                "brier": 0.2809917355371901
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 464,
+              "hits": {
+                "forecasthub-v1": 285,
+                "frequency": 318,
+                "shrink-v1": 309,
+                "gold-lead-v1": 318
+              },
+              "last_target": "2023-12-29"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 242,
+              "forecasthub-v1": {
+                "accuracy": 0.743801652892562,
+                "balanced": 0.5068403298350825,
+                "brier": 0.17643847877085123
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7603305785123967,
+                "balanced": 0.5,
+                "brier": 0.21324189757969766
+              },
+              "frequency": {
+                "accuracy": 0.7603305785123967,
+                "balanced": 0.5,
+                "brier": 0.21324189757969766
+              },
+              "always-up": {
+                "accuracy": 0.7603305785123967,
+                "balanced": 0.5,
+                "brier": 0.2396694214876033
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 706,
+              "hits": {
+                "forecasthub-v1": 459,
+                "frequency": 496,
+                "shrink-v1": 487,
+                "gold-lead-v1": 496
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.7399103139013453,
+                "balanced": 0.5084745762711864,
+                "brier": 0.19262306863733183
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7354260089686099,
+                "balanced": 0.5,
+                "brier": 0.2088659246230021
+              },
+              "frequency": {
+                "accuracy": 0.7354260089686099,
+                "balanced": 0.5,
+                "brier": 0.2088659246230021
+              },
+              "always-up": {
+                "accuracy": 0.7354260089686099,
+                "balanced": 0.5,
+                "brier": 0.2645739910313901
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 707,
+          "forecasthub-v1": {
+            "accuracy": 0.7326732673267327,
+            "balanced": 0.508382520451486,
+            "brier": 0.19071600369471428
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7383309759547383,
+            "balanced": 0.5,
+            "brier": 0.21636360573350177
+          },
+          "frequency": {
+            "accuracy": 0.7383309759547383,
+            "balanced": 0.5,
+            "brier": 0.21636360573350177
+          },
+          "always-up": {
+            "accuracy": 0.7383309759547383,
+            "balanced": 0.5,
+            "brier": 0.26166902404526166
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.8055555555555556,
+            "balanced": 0.48333333333333334,
+            "brier": 0.18014066739025003
+          },
+          "adaptive-v1": {
+            "accuracy": 0.8333333333333334,
+            "balanced": 0.5,
+            "brier": 0.19882978825077435
+          },
+          "frequency": {
+            "accuracy": 0.8333333333333334,
+            "balanced": 0.5,
+            "brier": 0.19882978825077435
+          },
+          "always-up": {
+            "accuracy": 0.8333333333333334,
+            "balanced": 0.5,
+            "brier": 0.16666666666666666
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-29",
+          "validation": {
+            "year": 2025,
+            "model": "shrink-v1",
+            "ready": true,
+            "n": 222,
+            "hits": {
+              "forecasthub-v1": 162,
+              "frequency": 164,
+              "shrink-v1": 171,
+              "gold-lead-v1": 164
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.6860986547085202,
+              "balanced": 0.6834952459694088,
+              "brier": 0.22037131126948428
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6905829596412556,
+              "balanced": 0.4857895824720959,
+              "brier": 0.22042352280338495
+            },
+            "frequency": {
+              "accuracy": 0.7354260089686099,
+              "balanced": 0.5,
+              "brier": 0.22372664750642118
+            },
+            "always-up": {
+              "accuracy": 0.7354260089686099,
+              "balanced": 0.5,
+              "brier": 0.2645739910313901
+            }
+          }
+        }
+      }
+    },
+    "checksum": "6f90db533aa5ee4c853a02ba91b2dc3b79705ab9e6099fb13250b76594efa34c"
+  },
+  "FUND.000216:2026": {
+    "year": 2026,
+    "version": "adaptive-v1",
+    "signature": "437d22173044f9c3a4e9e4de810890b4599dfcbfeb5fd07171f2483d57582740",
+    "snapshot": "07eff22a8715b829f5abaa959bb966c42b0fca9ed7adb468d8978f0d136d2642",
+    "tasks": {
+      "5": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 967,
+        "hits": {
+          "forecasthub-v1": 571,
+          "frequency": 593,
+          "shrink-v1": 585,
+          "gold-lead-v1": 593
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 238,
+              "hits": {
+                "forecasthub-v1": 116,
+                "frequency": 129,
+                "shrink-v1": 121,
+                "gold-lead-v1": 129
+              },
+              "last_target": "2022-12-31"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.6296296296296297,
+                "balanced": 0.4954686118479222,
+                "brier": 0.23979709130106996
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.23794827519614328
+              },
+              "frequency": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.23794827519614328
+              },
+              "always-up": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.35802469135802467
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 481,
+              "hits": {
+                "forecasthub-v1": 270,
+                "frequency": 287,
+                "shrink-v1": 279,
+                "gold-lead-v1": 287
+              },
+              "last_target": "2023-12-31"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.6090534979423868,
+                "balanced": 0.4966442953020134,
+                "brier": 0.23974469403487653
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6131687242798354,
+                "balanced": 0.5,
+                "brier": 0.23975508052008898
+              },
+              "frequency": {
+                "accuracy": 0.6131687242798354,
+                "balanced": 0.5,
+                "brier": 0.23975508052008898
+              },
+              "always-up": {
+                "accuracy": 0.6131687242798354,
+                "balanced": 0.5,
+                "brier": 0.3868312757201646
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 724,
+              "hits": {
+                "forecasthub-v1": 415,
+                "frequency": 433,
+                "shrink-v1": 425,
+                "gold-lead-v1": 433
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-24",
+            "test": {
+              "n": 238,
+              "forecasthub-v1": {
+                "accuracy": 0.634453781512605,
+                "balanced": 0.4870967741935484,
+                "brier": 0.23486126499261348
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6512605042016807,
+                "balanced": 0.5,
+                "brier": 0.23228470559768125
+              },
+              "frequency": {
+                "accuracy": 0.6512605042016807,
+                "balanced": 0.5,
+                "brier": 0.23228470559768125
+              },
+              "always-up": {
+                "accuracy": 0.6512605042016807,
+                "balanced": 0.5,
+                "brier": 0.3487394957983193
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 724,
+          "forecasthub-v1": {
+            "accuracy": 0.6243093922651933,
+            "balanced": 0.4929183135704875,
+            "brier": 0.23815695428850414
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6353591160220995,
+            "balanced": 0.5,
+            "brier": 0.23669292178355328
+          },
+          "frequency": {
+            "accuracy": 0.6353591160220995,
+            "balanced": 0.5,
+            "brier": 0.23669292178355328
+          },
+          "always-up": {
+            "accuracy": 0.6353591160220995,
+            "balanced": 0.5,
+            "brier": 0.36464088397790057
+          }
+        },
+        "nonoverlap": {
+          "n": 145,
+          "forecasthub-v1": {
+            "accuracy": 0.6413793103448275,
+            "balanced": 0.49916562369628703,
+            "brier": 0.23733022789673794
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6482758620689655,
+            "balanced": 0.5,
+            "brier": 0.2351221118877998
+          },
+          "frequency": {
+            "accuracy": 0.6482758620689655,
+            "balanced": 0.5,
+            "brier": 0.2351221118877998
+          },
+          "always-up": {
+            "accuracy": 0.6482758620689655,
+            "balanced": 0.5,
+            "brier": 0.35172413793103446
+          }
+        },
+        "lower": [
+          0.0,
+          -0.01295953455912634
+        ],
+        "holdout": {
+          "train_end": "2023-12-31",
+          "validation": {
+            "year": 2025,
+            "model": "frequency",
+            "ready": true,
+            "n": 238,
+            "hits": {
+              "forecasthub-v1": 126,
+              "frequency": 144,
+              "shrink-v1": 140,
+              "gold-lead-v1": 144
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-24",
+          "test": {
+            "n": 238,
+            "forecasthub-v1": {
+              "accuracy": 0.5252100840336135,
+              "balanced": 0.562728332685581,
+              "brier": 0.2490176746592647
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6512605042016807,
+              "balanced": 0.5,
+              "brier": 0.23500484868048618
+            },
+            "frequency": {
+              "accuracy": 0.6512605042016807,
+              "balanced": 0.5,
+              "brier": 0.23500484868048618
+            },
+            "always-up": {
+              "accuracy": 0.6512605042016807,
+              "balanced": 0.5,
+              "brier": 0.3487394957983193
+            }
+          }
+        }
+      },
+      "10": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 962,
+        "hits": {
+          "forecasthub-v1": 565,
+          "frequency": 614,
+          "shrink-v1": 603,
+          "gold-lead-v1": 614
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 233,
+              "hits": {
+                "forecasthub-v1": 93,
+                "frequency": 128,
+                "shrink-v1": 118,
+                "gold-lead-v1": 128
+              },
+              "last_target": "2022-12-31"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.6337448559670782,
+                "balanced": 0.49613174182139697,
+                "brier": 0.23990786434301237
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.2366120374091213
+              },
+              "frequency": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.2366120374091213
+              },
+              "always-up": {
+                "accuracy": 0.6419753086419753,
+                "balanced": 0.5,
+                "brier": 0.35802469135802467
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 476,
+              "hits": {
+                "forecasthub-v1": 247,
+                "frequency": 289,
+                "shrink-v1": 279,
+                "gold-lead-v1": 289
+              },
+              "last_target": "2023-12-31"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.6131687242798354,
+                "balanced": 0.49046920821114365,
+                "brier": 0.23635190770814402
+              },
+              "adaptive-v1": {
+                "accuracy": 0.6378600823045267,
+                "balanced": 0.5,
+                "brier": 0.23583635123165828
+              },
+              "frequency": {
+                "accuracy": 0.6378600823045267,
+                "balanced": 0.5,
+                "brier": 0.23583635123165828
+              },
+              "always-up": {
+                "accuracy": 0.6378600823045267,
+                "balanced": 0.5,
+                "brier": 0.36213991769547327
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 719,
+              "hits": {
+                "forecasthub-v1": 391,
+                "frequency": 439,
+                "shrink-v1": 428,
+                "gold-lead-v1": 439
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-17",
+            "test": {
+              "n": 233,
+              "forecasthub-v1": {
+                "accuracy": 0.703862660944206,
+                "balanced": 0.5056149732620321,
+                "brier": 0.21202327954948497
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7081545064377682,
+                "balanced": 0.5,
+                "brier": 0.21961780773052297
+              },
+              "frequency": {
+                "accuracy": 0.7081545064377682,
+                "balanced": 0.5,
+                "brier": 0.21961780773052297
+              },
+              "always-up": {
+                "accuracy": 0.7081545064377682,
+                "balanced": 0.5,
+                "brier": 0.2918454935622318
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 719,
+          "forecasthub-v1": {
+            "accuracy": 0.6495132127955494,
+            "balanced": 0.4975965694919943,
+            "brier": 0.22966974790467454
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6620305980528511,
+            "balanced": 0.5,
+            "brier": 0.2308427088190839
+          },
+          "frequency": {
+            "accuracy": 0.6620305980528511,
+            "balanced": 0.5,
+            "brier": 0.2308427088190839
+          },
+          "always-up": {
+            "accuracy": 0.6620305980528511,
+            "balanced": 0.5,
+            "brier": 0.3379694019471488
+          }
+        },
+        "nonoverlap": {
+          "n": 72,
+          "forecasthub-v1": {
+            "accuracy": 0.6666666666666666,
+            "balanced": 0.48,
+            "brier": 0.21469130812620835
+          },
+          "adaptive-v1": {
+            "accuracy": 0.6944444444444444,
+            "balanced": 0.5,
+            "brier": 0.22570475427361958
+          },
+          "frequency": {
+            "accuracy": 0.6944444444444444,
+            "balanced": 0.5,
+            "brier": 0.22570475427361958
+          },
+          "always-up": {
+            "accuracy": 0.6944444444444444,
+            "balanced": 0.5,
+            "brier": 0.3055555555555556
+          }
+        },
+        "lower": [
+          0.0,
+          -0.031542760442492664
+        ],
+        "holdout": {
+          "train_end": "2023-12-31",
+          "validation": {
+            "year": 2025,
+            "model": "shrink-v1",
+            "ready": true,
+            "n": 233,
+            "hits": {
+              "forecasthub-v1": 135,
+              "frequency": 145,
+              "shrink-v1": 147,
+              "gold-lead-v1": 145
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-17",
+          "test": {
+            "n": 233,
+            "forecasthub-v1": {
+              "accuracy": 0.5708154506437768,
+              "balanced": 0.6234848484848485,
+              "brier": 0.24489236167184977
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6523605150214592,
+              "balanced": 0.49950980392156863,
+              "brier": 0.23453050383880344
+            },
+            "frequency": {
+              "accuracy": 0.7081545064377682,
+              "balanced": 0.5,
+              "brier": 0.22773556846127696
+            },
+            "always-up": {
+              "accuracy": 0.7081545064377682,
+              "balanced": 0.5,
+              "brier": 0.2918454935622318
+            }
+          }
+        }
+      },
+      "20": {
+        "year": 2026,
+        "model": "frequency",
+        "ready": true,
+        "n": 952,
+        "hits": {
+          "forecasthub-v1": 633,
+          "frequency": 676,
+          "shrink-v1": 660,
+          "gold-lead-v1": 676
+        },
+        "last_target": "2025-12-31",
+        "version": "adaptive-v1",
+        "folds": [
+          {
+            "validation": {
+              "year": 2023,
+              "model": "frequency",
+              "ready": true,
+              "n": 223,
+              "hits": {
+                "forecasthub-v1": 106,
+                "frequency": 140,
+                "shrink-v1": 126,
+                "gold-lead-v1": 140
+              },
+              "last_target": "2022-12-31"
+            },
+            "first": "2023-01-03",
+            "last": "2023-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.7037037037037037,
+                "balanced": 0.5012283000327546,
+                "brier": 0.20536575525514406
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7078189300411523,
+                "balanced": 0.5,
+                "brier": 0.22963365807414754
+              },
+              "frequency": {
+                "accuracy": 0.7078189300411523,
+                "balanced": 0.5,
+                "brier": 0.22963365807414754
+              },
+              "always-up": {
+                "accuracy": 0.7078189300411523,
+                "balanced": 0.5,
+                "brier": 0.29218106995884774
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2024,
+              "model": "frequency",
+              "ready": true,
+              "n": 466,
+              "hits": {
+                "forecasthub-v1": 281,
+                "frequency": 318,
+                "shrink-v1": 304,
+                "gold-lead-v1": 318
+              },
+              "last_target": "2023-12-31"
+            },
+            "first": "2024-01-02",
+            "last": "2024-12-31",
+            "test": {
+              "n": 243,
+              "forecasthub-v1": {
+                "accuracy": 0.7160493827160493,
+                "balanced": 0.49126715380502584,
+                "brier": 0.19246759145706996
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7448559670781894,
+                "balanced": 0.5,
+                "brier": 0.21796468593116997
+              },
+              "frequency": {
+                "accuracy": 0.7448559670781894,
+                "balanced": 0.5,
+                "brier": 0.21796468593116997
+              },
+              "always-up": {
+                "accuracy": 0.7448559670781894,
+                "balanced": 0.5,
+                "brier": 0.2551440329218107
+              }
+            }
+          },
+          {
+            "validation": {
+              "year": 2025,
+              "model": "frequency",
+              "ready": true,
+              "n": 709,
+              "hits": {
+                "forecasthub-v1": 449,
+                "frequency": 493,
+                "shrink-v1": 477,
+                "gold-lead-v1": 493
+              },
+              "last_target": "2024-12-31"
+            },
+            "first": "2025-01-02",
+            "last": "2025-12-03",
+            "test": {
+              "n": 223,
+              "forecasthub-v1": {
+                "accuracy": 0.7354260089686099,
+                "balanced": 0.5188650306748466,
+                "brier": 0.19851835179758742
+              },
+              "adaptive-v1": {
+                "accuracy": 0.7309417040358744,
+                "balanced": 0.5,
+                "brier": 0.21056928807311032
+              },
+              "frequency": {
+                "accuracy": 0.7309417040358744,
+                "balanced": 0.5,
+                "brier": 0.21056928807311032
+              },
+              "always-up": {
+                "accuracy": 0.7309417040358744,
+                "balanced": 0.5,
+                "brier": 0.26905829596412556
+              }
+            }
+          }
+        ],
+        "eligible": false,
+        "test": {
+          "n": 709,
+          "forecasthub-v1": {
+            "accuracy": 0.7179125528913963,
+            "balanced": 0.502947142225971,
+            "brier": 0.19879139027070525
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7277856135401974,
+            "balanced": 0.5,
+            "brier": 0.21963800963835792
+          },
+          "frequency": {
+            "accuracy": 0.7277856135401974,
+            "balanced": 0.5,
+            "brier": 0.21963800963835792
+          },
+          "always-up": {
+            "accuracy": 0.7277856135401974,
+            "balanced": 0.5,
+            "brier": 0.27221438645980256
+          }
+        },
+        "nonoverlap": {
+          "n": 36,
+          "forecasthub-v1": {
+            "accuracy": 0.75,
+            "balanced": 0.48214285714285715,
+            "brier": 0.18946165629030556
+          },
+          "adaptive-v1": {
+            "accuracy": 0.7777777777777778,
+            "balanced": 0.5,
+            "brier": 0.21422933955193627
+          },
+          "frequency": {
+            "accuracy": 0.7777777777777778,
+            "balanced": 0.5,
+            "brier": 0.21422933955193627
+          },
+          "always-up": {
+            "accuracy": 0.7777777777777778,
+            "balanced": 0.5,
+            "brier": 0.2222222222222222
+          }
+        },
+        "lower": [
+          null,
+          null
+        ],
+        "holdout": {
+          "train_end": "2023-12-31",
+          "validation": {
+            "year": 2025,
+            "model": "shrink-v1",
+            "ready": true,
+            "n": 223,
+            "hits": {
+              "forecasthub-v1": 159,
+              "frequency": 161,
+              "shrink-v1": 163,
+              "gold-lead-v1": 161
+            },
+            "last_target": "2024-12-31"
+          },
+          "first": "2025-01-02",
+          "last": "2025-12-03",
+          "test": {
+            "n": 223,
+            "forecasthub-v1": {
+              "accuracy": 0.6771300448430493,
+              "balanced": 0.5474437627811861,
+              "brier": 0.21839891454673993
+            },
+            "adaptive-v1": {
+              "accuracy": 0.6860986547085202,
+              "balanced": 0.4851226993865031,
+              "brier": 0.220937304954515
+            },
+            "frequency": {
+              "accuracy": 0.7309417040358744,
+              "balanced": 0.5,
+              "brier": 0.22599339686716982
+            },
+            "always-up": {
+              "accuracy": 0.7309417040358744,
+              "balanced": 0.5,
+              "brier": 0.26905829596412556
+            }
+          }
+        }
+      }
+    },
+    "checksum": "49e078d08b4a15b453e0aaa6e1ae6057ae485050d2721ba15cc467dbd3f02bff"
+  }
+}

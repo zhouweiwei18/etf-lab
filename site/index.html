@@ -935,14 +935,21 @@
         const trend = review.windows < 40 ? `${review.trend}（${review.windows}/40 个非重叠窗口）` :
           `${review.trend} · 概率误差改善率 ${fmtPct(review.previous.bss,true,1)} → ${fmtPct(review.recent.bss,true,1)}`;
         const honestTip = `T+${hk} · ${outcome}。 ${trend}${curPred?.late ? " · 最新为迟发补录" : ""}${symObj.missing_days.length ? " · 漏记 " + symObj.missing_days.length + " 天" : ""}`;
-        const names = {"always-up":"始终预测涨", frequency:"历史上涨频率", ma20:"20 日均线", momentum20:"20 日动量", reversal5:"5 日反转", "shrink-v1":"概率收缩", "us-vix-v1":"美股波动率", "gold-lead-v1":"隔夜黄金", "cn-volume-v1":"A 股成交量"};
+        const names = {"forecasthub-v1":"正式三专家", "adaptive-v1":"年度自动选模", "always-up":"始终预测涨", frequency:"历史上涨频率", ma20:"20 日均线", momentum20:"20 日动量", reversal5:"5 日反转", "shrink-v1":"概率收缩", "us-vix-v1":"美股波动率", "gold-lead-v1":"隔夜黄金", "cn-volume-v1":"A 股成交量"};
         const scores = state.activeTab === "live" ? review.ranking : curAudit.comparison;
         const ranking = Object.entries(scores).map(([key,v]) => `<tr><td>${key===version?"正式模型":names[key] || escapeText(key)}</td>
           <td>${v.n}</td><td>${fmtProb(v.accuracy)}</td><td>${(v.edge*100).toFixed(1)}</td>
           <td>${["always-up","ma20","momentum20","reversal5"].includes(key)?"—":fmtPct(v.bss,true,1)}</td>
           <td>${v.eligible === false ? "仅研究" : v.eligible ? "可并行验证" : v.review ? "待复核" : "—"}</td></tr>`).join("");
         const ai = Object.entries(review.ai).map(([model,v]) => `<p>AI ${escapeText(model)} · 同日 ${v.ai.n} 条，方向命中 ${fmtProb(v.ai.accuracy)}，概率误差改善率（正式 / AI / 等权） ${fmtPct(v[version].bss,true,1)} / ${fmtPct(v.ai.bss,true,1)} / ${fmtPct(v.blend.bss,true,1)}</p>`).join("");
+        const plan = symObj.selection?.[hk];
+        const comparisonText = test => test
+          ? `${(test[version].accuracy*100).toFixed(2)}% → ${(test["adaptive-v1"].accuracy*100).toFixed(2)}%（${test.n} 条）`
+          : "样本不足";
+        const selectionText = plan ? `<p><b>${plan.year} 年 · T+${hk} 自动选模</b> · ${plan.ready ? names[plan.model] : "验证样本不足"} · ${plan.eligible ? "可并行验证" : "仅研究，正式预测不变"}<br>
+          历史方向命中率（正式 → 选模） · 滚动测试 ${comparisonText(plan.test)} · ${plan.year-1} 年固定训练测试 ${comparisonText(plan.holdout?.test)}</p>` : "";
         const compare = `<details style="margin:12px 0;font-size:13px"><summary style="cursor:pointer">预测能力对照 · ${state.activeTab==="live" ? "按时冻结" : "历史回放"}</summary>
+          ${selectionText}
           <p>相对历史上涨频率，概率误差改善率为正才更准。方向按涨与未涨（含持平）计分，观望也计入。强信号仅代表专家一致度与概率偏离程度。近期改善要求误差改善率为正且提高，方向优势不下降。</p>
           <div class="table-wrap"><table><thead><tr><th>模型</th><th>配对数</th><th>命中率</th><th>超额百分点</th><th>概率误差改善率</th><th>候选状态</th></tr></thead>
           <tbody>${ranking || '<tr><td colspan="6">等待首批同日对照结算</td></tr>'}</tbody></table></div>

@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from .annual import annual_plans
+from .selection import shadow
 from .review import make_review
 from .audit import compatible, manifest
 from .evaluation import FREQUENCY, MODEL_VERSION, live_review
@@ -474,6 +476,7 @@ def update_and_export(
         rebuild=rebuild_audit,
     )
 
+    plans = annual_plans(targets, data, records_path.with_name("annual_selection.json"))
     new_frozen = 0
     per_symbol_latest: dict[str, dict[int, dict]] = {}
     for spec in targets:
@@ -493,6 +496,8 @@ def update_and_export(
             lat = item["latest"]
             rec_id = f"{spec.symbol}:{base_day}:T{h}:quant:{MODEL_VERSION}"
             if rec_id not in records_by_id:
+                plan = plans[spec.symbol][str(h)]
+                extra = shadow(plan, lat)
                 rec = {
                     "id": rec_id,
                     "symbol": spec.symbol,
@@ -514,7 +519,7 @@ def update_and_export(
                     "conviction": lat["conviction"],
                     "tier": lat["tier"],
                     "experts": lat["experts"],
-                    "comparisons": {k: v for k, v in lat["comparisons"].items()
+                    "comparisons": extra | {k: v for k, v in lat["comparisons"].items()
                                     if not k.endswith("-v1") or audit["symbols"][spec.symbol][str(h)]["comparison"][k]["eligible"]},
                     "audit_signature": audit["manifest"]["signature"],
                     "status": "pending",
@@ -524,6 +529,9 @@ def update_and_export(
                     "hit": None,
                     "settled_at": None,
                 }
+                if extra:
+                    rec["selected_model"] = plan["model"]
+                    rec["selection_year"] = plan["year"]
                 records.append(rec)
                 records_by_id[rec_id] = rec
                 new_frozen += 1
@@ -632,6 +640,7 @@ def update_and_export(
             "live_records": [{k: v for k, v in r.items() if k not in ("reason", "experts",
                                                                    "audit_signature")} for r in sym_live_all],
             "missing_days": missing,
+            "selection": plans[spec.symbol],
             "review": {str(h): live_review(sym_live_all, h) for h in HORIZONS},
         })
 

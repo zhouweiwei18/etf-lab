@@ -465,6 +465,7 @@ def predict_at_index(
     eval_idx: int,
     horizon_days: int,
     revealed_history: deque | list | None = None,
+    *, fit_through: int | None = None,
 ) -> dict | None:
     """严格仅使用 eval_idx 及以前（训练样本满足 i + horizon_days <= eval_idx）进行预测。"""
     valid_mask: np.ndarray = feat_bundle["valid_mask"]
@@ -476,7 +477,8 @@ def predict_at_index(
     vols_20d: np.ndarray = feat_bundle["vols_20d"]
     feature_names: list[str] = feat_bundle["feature_names"]
 
-    max_train_end = eval_idx - horizon_days
+    cutoff = eval_idx if fit_through is None else min(eval_idx, fit_through)
+    max_train_end = cutoff - horizon_days
     if max_train_end < MIN_WARMUP_BARS:
         return None
 
@@ -504,7 +506,7 @@ def predict_at_index(
     q_raw = features[eval_idx]
 
     # 指数时间衰减样本权重
-    ages = (eval_idx - train_idx).astype(np.float64)
+    ages = (cutoff - train_idx).astype(np.float64)
     sample_w = np.exp(-ages * (math.log(2.0) / HALF_LIFE_DAYS))
 
     # 仅使用训练集计算均值方差

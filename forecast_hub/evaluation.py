@@ -9,11 +9,12 @@ FREQUENCY = "frequency"
 CALIBRATED = "shrink-v1"
 
 
-def comparisons(spec, bundle, t, h, probability):
+def comparisons(spec, bundle, t, h, probability, *, fit_through=None):
     """只从已到期的历史标签估算上涨频率及分市场条件频率。"""
     c = bundle["closes"]
-    start = max(60, t - h - 1800)
-    idx = np.arange(start, t - h + 1)
+    cutoff = t if fit_through is None else min(t, fit_through)
+    start = max(60, cutoff - h - 1800)
+    idx = np.arange(start, cutoff - h + 1)
     y = c[idx + h] > c[idx]
     base = float(y.mean())
     if spec.market == "US":
@@ -66,13 +67,13 @@ def score(rows, name=MODEL_VERSION):
 
 
 def paired_lower(rows, name, reference):
-    """非重叠时间序列上按连续四段循环分块，单侧 95%，为 24 组 × 2 候选 × 2 对照校正。"""
+    """非重叠时间序列上按连续四段循环分块，单侧 95%，为 24 组 × 3 候选 × 2 对照校正。"""
     if len(rows) < 40:
         return None
     delta = np.asarray([(r["p"][reference]-r["y"])**2 - (r["p"][name]-r["y"])**2 for r in rows])
     blocks = sum(np.roll(delta, i) for i in range(4)) / 4
     samples = np.random.default_rng(42).choice(blocks, size=(20000, len(rows)//4)).mean(axis=1)
-    return float(np.quantile(samples, .05/96))
+    return float(np.quantile(samples, .05/144))
 
 
 def evaluate(rows):

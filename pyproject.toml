@@ -1,5 +1,5 @@
 [project]
 name = "etf-lab"
-version = "0.7.0"
+version = "0.8.0"
 requires-python = ">=3.12,<3.13"
 dependencies = ["numpy>=2.0"]

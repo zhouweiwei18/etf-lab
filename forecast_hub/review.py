@@ -37,4 +37,36 @@ def make_review(bundle):
                 if metrics.get("review"):
                     issues.append(f"{sym} T+{h} {name} 通过前瞻初筛，需复核，正式版本未改变")
     lines += ["", "## 需关注", "", *(f"- {item}" for item in issues or ["暂无触发项，样本不足不代表已验证"])]
+    lines.extend(["", *selection_report(bundle["symbols"])])
     return "\n".join(lines) + "\n"
+
+
+def selection_report(symbols):
+    """历史选模对照单独成表，避免混入前瞻成绩。"""
+    from .selection import SELECTOR, summarize
+    labels = {MODEL_VERSION: "正式三专家", "frequency": "历史频率", "shrink-v1": "概率收缩",
+              "us-vix-v1": "美股波动率", "cn-volume-v1": "A 股成交量", "gold-lead-v1": "隔夜黄金"}
+    lines = ["## 年度选模 · 历史测试", "",
+             "滚动测试按预测年锁定候选，日常训练只读取当时已到期标签。固定测试在验证年之前停止参数更新，次年只评分。均不计入前瞻成绩。",
+             "", "|标的|周期|应用年|验证选出|滚动测试数|正式 → 选模|固定测试正式 → 选模|资格|",
+             "|---|---|---|---|---|---|---|---|"]
+    groups = {}
+    def rates(scores):
+        if not scores or scores[MODEL_VERSION]["accuracy"] is None:
+            return "—"
+        return f'{scores[MODEL_VERSION]["accuracy"]:.2%} → {scores[SELECTOR]["accuracy"]:.2%}'
+    for s in symbols:
+        for h, p in s["selection"].items():
+            groups.setdefault(p["year"], []).append(p)
+            status = "并行验证" if p["eligible"] else "仅研究"
+            model = labels[p["model"]] if p["ready"] else "样本不足"
+            test = p.get("test", {})
+            holdout = p.get("holdout") or {}
+            lines.append(f'|{s["symbol"]}|T+{h}|{p["year"]}|{model}|{test.get("n", 0)}|'
+                         f'{rates(test)}|{rates(holdout.get("test"))}|{status}|')
+    for year, plans in groups.items():
+        summary = summarize(plans)
+        if summary:
+            lines.extend(["", f'{year} 年计划 · 按标的、周期、测试年等权。滚动 {summary["n"]} 条，'
+                          f'{rates(summary["test"])}。固定 {summary["holdout_n"]} 条，{rates(summary["holdout"])}。'])
+    return lines
