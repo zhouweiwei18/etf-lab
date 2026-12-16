@@ -1,0 +1,630 @@
+"""每日预测冻结台账、到期自动结算、可选大模型研判与静态看板数据构建器。"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+from statistics import mean
+import urllib.error
+import urllib.request
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from .backtest import evaluate_symbol_horizon
+from .market_data import AssetSpec, NEW_YORK, SHANGHAI, align_context_index
+from .predictor import HORIZONS, build_feature_matrix, predict_series
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_RECORDS_PATH = ROOT / "forecast_hub" / "records" / "forecasts.jsonl"
+DEFAULT_AUDIT_PATH = ROOT / "forecast_hub" / "records" / "blind_audit_summary.json"
+DEFAULT_RAW_BACKTEST_PATH = ROOT / "data" / "forecast_hub_cache" / "blind_test_results.json"
+DEFAULT_SITE_DIR = ROOT / "data" / "forecast_hub_site"
+TEMPLATE_INDEX_HTML = ROOT / "site" / "index.html"
+MODEL_VERSION = "forecasthub-v1"
+
+
+def _next_weekday_iso(day_str: str) -> str:
+    d = date.fromisoformat(day_str) + timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
+def is_prediction_late(market: str, base_day: str, now_utc: datetime) -> bool:
+    """判断生成预测时刻是否已越过下一交易日开盘 09:30（越过则标为迟发，不计入严格前瞻胜率）。"""
+    tz = NEW_YORK if market == "US" else SHANGHAI
+    now_local = now_utc.astimezone(tz)
+    next_bday = _next_weekday_iso(base_day)
+    today_local = now_local.date().isoformat()
+    if today_local > next_bday:
+        return True
+    if today_local == next_bday and (now_local.hour, now_local.minute) >= (9, 30):
+        return True
+    return False
+
+
+def load_records(path: Path = DEFAULT_RECORDS_PATH) -> list[dict]:
+    if not path.is_file():
+        return []
+    items: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if not text:
+            continue
+        items.append(json.loads(text))
+    return items
+
+
+def save_records(records: list[dict], path: Path = DEFAULT_RECORDS_PATH) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = "\n".join(json.dumps(r, ensure_ascii=False) for r in records)
+    if content:
+        content += "\n"
+    path.write_text(content, encoding="utf-8")
+
+
+def settle_records(
+    records: list[dict],
+    data: dict[str, list[dict]],
+    *,
+    now_utc: datetime | None = None,
+) -> int:
+    """扫描待到期记录，使用对应标的已收盘复权序列自动结算收益与命中状态。"""
+    now_utc = now_utc or datetime.now(SHANGHAI)
+    now_iso = now_utc.astimezone(SHANGHAI).isoformat(timespec="seconds")
+    day_index_cache: dict[str, dict[str, int]] = {}
+    settled_count = 0
+
+    for rec in records:
+        if rec.get("status") != "pending":
+            continue
+        sym = rec["symbol"]
+        rows = data.get(sym) or []
+        if not rows:
+            continue
+        idx_map = day_index_cache.setdefault(sym, {r["day"]: i for i, r in enumerate(rows)})
+        base_idx = idx_map.get(rec["base_day"])
+        if base_idx is None:
+            continue
+        target_idx = base_idx + int(rec["horizon"])
+        if target_idx >= len(rows):
+            continue
+        target_row = rows[target_idx]
+        base_adj = float(rec.get("base_adjusted_price") or rows[base_idx]["adjusted_close"])
+        target_adj = float(target_row["adjusted_close"])
+        if base_adj <= 0 or target_adj <= 0:
+            continue
+        actual_ret = target_adj / base_adj - 1.0
+        direction = rec["direction"]
+        hit = 1 if ((direction == "bullish" and actual_ret > 0.0) or (direction == "bearish" and actual_ret < 0.0)) else 0
+        rec["status"] = "settled"
+        rec["target_day"] = target_row["day"]
+        rec["actual_price"] = round(float(target_row["close"]), 6)
+        rec["actual_return"] = round(actual_ret, 6)
+        rec["hit"] = hit
+        rec["settled_at"] = now_iso
+        settled_count += 1
+    return settled_count
+
+
+def _compute_reliability_grade(stats: dict) -> tuple[str, str]:
+    hi = stats.get("high_acc")
+    bal = stats.get("balanced_acc")
+    if hi is not None and hi >= 0.545 and bal is not None and bal >= 0.515:
+        return "effective", "历史高把握有效"
+    if hi is not None and hi >= 0.57 and (bal is None or bal < 0.515):
+        return "trend_beta", "长牛顺势有效 · 看空谨慎"
+    return "caution", "历史胜率偏弱 · 谨慎参考"
+
+
+def _compact_audit_entry(raw_res: dict) -> dict:
+    m_b = raw_res["models"]["Baseline-Naive"]
+    m_l = raw_res["models"]["Legacy-8Factor"]
+    m_f = raw_res["models"]["ForecastHub-Full"]
+    m_h = raw_res["models"]["ForecastHub-HighConviction"]
+    nav = raw_res["nav_check"]
+    entry = {
+        "eval_start": raw_res["eval_start"],
+        "eval_end": raw_res["eval_end"],
+        "eval_count": raw_res["eval_count"],
+        "baseline_acc": m_b["binary_acc"],
+        "legacy_acc": m_l["binary_acc"],
+        "full_acc": m_f["binary_acc"],
+        "balanced_acc": m_f["balanced_acc"],
+        "bullish_prec": m_f["bullish_prec"],
+        "bearish_prec": m_f["bearish_prec"],
+        "high_acc": m_h["binary_acc"],
+        "high_coverage": m_h["coverage"],
+        "high_samples": m_h["samples"],
+        "non_overlap_acc": m_h["non_overlap_acc"],
+        "non_overlap_samples": m_h["non_overlap_samples"],
+        "bh_mdd": nav.get("bh_mdd"),
+        "sig_mdd": nav.get("sig_mdd"),
+        "bh_ann": nav.get("bh_ann"),
+        "sig_ann": nav.get("sig_ann"),
+    }
+    grade, label = _compute_reliability_grade(entry)
+    entry["reliability_grade"] = grade
+    entry["reliability_label"] = label
+    return entry
+
+
+def load_or_update_blind_audit(
+    targets: tuple[AssetSpec, ...],
+    data: dict[str, list[dict]],
+    *,
+    audit_path: Path = DEFAULT_AUDIT_PATH,
+    raw_backtest_path: Path = DEFAULT_RAW_BACKTEST_PATH,
+    rebuild: bool = False,
+) -> dict:
+    """加载或补算自选标的 8 年样本外盲测底牌（优先复用已有计算结果，仅补算缺失标的）。"""
+    existing: dict = {}
+    if not rebuild and audit_path.is_file():
+        existing = json.loads(audit_path.read_text(encoding="utf-8"))
+
+    # 如首次生成，先从 phase-1 完整盲测文件导入已算好的重合标的
+    raw_seed: dict[tuple[str, int], dict] = {}
+    if not rebuild and raw_backtest_path.is_file():
+        raw_payload = json.loads(raw_backtest_path.read_text(encoding="utf-8"))
+        for item in raw_payload.get("results") or []:
+            raw_seed[(item["symbol"], int(item["horizon"]))] = item
+
+    audit_map: dict[str, dict] = existing.get("symbols") or {}
+    changed = False
+    for spec in targets:
+        sym_entry = audit_map.setdefault(spec.symbol, {})
+        for h in HORIZONS:
+            h_key = str(h)
+            if not rebuild and h_key in sym_entry:
+                continue
+            seed = raw_seed.get((spec.symbol, h))
+            if seed is not None:
+                sym_entry[h_key] = _compact_audit_entry(seed)
+            else:
+                print(f"[audit] 计算 {spec.symbol} ({spec.name}) T+{h} 多年样本外盲测底牌...")
+                res = evaluate_symbol_horizon(spec, data, h, step=2)
+                sym_entry[h_key] = _compact_audit_entry(res)
+            changed = True
+
+    out = {
+        "model_version": MODEL_VERSION,
+        "updated_at": existing.get("updated_at") if not changed else datetime.now(SHANGHAI).isoformat(timespec="seconds"),
+        "symbols": audit_map,
+    }
+    if changed or not audit_path.is_file():
+        audit_path.parent.mkdir(parents=True, exist_ok=True)
+        audit_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return out
+
+
+def compute_recent_and_latest(
+    spec: AssetSpec,
+    data: dict[str, list[dict]],
+    *,
+    lookback_evals: int = 180,
+) -> dict[int, dict]:
+    """为单个标的运行最近一段因果滚动预测，返回各周期最新预测、误差分位带和近 30 期已到期样本外复盘。"""
+    rows = data[spec.symbol]
+    n = len(rows)
+    out: dict[int, dict] = {}
+    for h in HORIZONS:
+        start = max(300, n - lookback_evals)
+        eval_indices = list(range(start, n - 1, 2))
+        if (n - 1) not in eval_indices:
+            eval_indices.append(n - 1)
+        preds = predict_series(spec, rows, data, h, eval_indices)
+        if not preds:
+            continue
+        latest = preds[-1]
+        expired = [p for p in preds[:-1] if "actual_return" in p]
+        residuals = [p["actual_return"] - p["expected_return"] for p in expired[-60:]]
+        if len(residuals) >= 15:
+            q20 = float(np.percentile(residuals, 20))
+            q80 = float(np.percentile(residuals, 80))
+        else:
+            q20, q80 = -0.025 * math.sqrt(h / 5.0), 0.025 * math.sqrt(h / 5.0)
+        p20_ret = round(max(-0.35, min(0.35, latest["expected_return"] + q20)), 6)
+        p80_ret = round(max(-0.35, min(0.35, latest["expected_return"] + q80)), 6)
+
+        recent_oos = []
+        for p in expired[-30:][::-1]:
+            pred_up = p["up_probability"] >= 0.5
+            hit = 1 if ((pred_up and p["actual_return"] > 0.0) or ((not pred_up) and p["actual_return"] < 0.0)) else 0
+            recent_oos.append({
+                "base_day": p["day"],
+                "target_day": p["target_day"],
+                "up_probability": p["up_probability"],
+                "expected_return": p["expected_return"],
+                "direction": p["direction"],
+                "tier": p["tier"],
+                "conviction": p["conviction"],
+                "actual_return": p["actual_return"],
+                "hit": hit,
+            })
+
+        out[h] = {
+            "latest": latest,
+            "p20_ret": min(p20_ret, p80_ret),
+            "p80_ret": max(p20_ret, p80_ret),
+            "recent_oos": recent_oos,
+        }
+    return out
+
+
+def _extract_json_object(text: str) -> dict:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("LLM 响应中未找到有效 JSON 对象")
+    return json.loads(cleaned[start : end + 1])
+
+
+def maybe_run_llm_forecast(
+    spec: AssetSpec,
+    data: dict[str, list[dict]],
+    records_by_id: dict[str, dict],
+    *,
+    now_utc: datetime,
+) -> list[dict]:
+    """若环境变量配置了 FORECAST_LLM_API_KEY，则独立调用大模型生成 5/10/20 日情景预测（绝不传入定量预测）。"""
+    api_key = os.getenv("FORECAST_LLM_API_KEY", "").strip()
+    if not api_key:
+        return []
+    base_url = os.getenv("FORECAST_LLM_BASE_URL", "https://api.deepseek.com").strip().rstrip("/")
+    model = os.getenv("FORECAST_LLM_MODEL", "deepseek-chat").strip() or "deepseek-chat"
+
+    rows = data[spec.symbol]
+    base_row = rows[-1]
+    base_day = base_row["day"]
+    needed_horizons = [
+        h for h in HORIZONS
+        if f"{spec.symbol}:{base_day}:T{h}:llm:{model}" not in records_by_id
+    ]
+    if not needed_horizons:
+        return []
+
+    recent = []
+    slice_rows = rows[-31:]
+    for i in range(1, len(slice_rows)):
+        prev_adj = float(slice_rows[i - 1]["adjusted_close"])
+        curr = slice_rows[i]
+        chg = (float(curr["adjusted_close"]) / prev_adj - 1.0) if prev_adj > 0 else 0.0
+        recent.append({
+            "day": curr["day"],
+            "close": round(float(curr["close"]), 4),
+            "chg_pct": round(chg * 100.0, 2),
+        })
+
+    # 只传可观测公开宏观上下文，绝不传任何定量模型预测
+    vix_rows = data.get("MACRO.VIX") or []
+    fx_rows = data.get("MACRO.USDCNY") or []
+    k_vix = align_context_index(spec.market, base_day, "US", [r["day"] for r in vix_rows])
+    k_fx = align_context_index(spec.market, base_day, "US", [r["day"] for r in fx_rows])
+    context_summary = {
+        "vix_latest": round(float(vix_rows[k_vix]["adjusted_close"]), 2) if k_vix >= 0 else None,
+        "usdcny_latest": round(float(fx_rows[k_fx]["adjusted_close"]), 4) if k_fx >= 0 else None,
+    }
+
+    prompt = (
+        "你是独立的金融市场研究助手。仅根据给出的公开收盘日线与宏观环境，"
+        "独立判断该标的未来 5、10、20 个交易日的收益方向与幅度。"
+        "严格返回 JSON 对象：{\"nodes\": [{\"days\": 5, \"change\": 0.012, \"confidence\": 62, \"reason\": \"简短中文依据\"}, ...]}。"
+        "其中 days 必须为 5、10、20；change 为小数收益率（如 0.015 表示 +1.5%）；confidence 为 0~100 整数。"
+    )
+    user_payload = {
+        "symbol": spec.symbol,
+        "name": spec.name,
+        "asset_type": spec.asset_type,
+        "base_day": base_day,
+        "base_price": round(float(base_row["close"]), 4),
+        "recent_daily": recent[-25:],
+        "macro_context": context_summary,
+    }
+    endpoint = base_url if base_url.endswith("/chat/completions") else (
+        f"{base_url}/chat/completions" if base_url.endswith("/v1") else f"{base_url}/v1/chat/completions"
+    )
+    body = json.dumps({
+        "model": model,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+        ],
+        "max_tokens": 900,
+        "temperature": 0.2,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_content = payload["choices"][0]["message"]["content"]
+        nodes = _extract_json_object(raw_content).get("nodes") or []
+    except Exception as exc:
+        print(f"[llm] {spec.symbol} 调用失败，已跳过: {exc}")
+        return []
+
+    now_iso = now_utc.astimezone(SHANGHAI).isoformat(timespec="seconds")
+    late = is_prediction_late(spec.market, base_day, now_utc)
+    created: list[dict] = []
+    for h in needed_horizons:
+        match = [n for n in nodes if isinstance(n, dict) and n.get("days") == h]
+        if len(match) != 1:
+            continue
+        node = match[0]
+        rate = node.get("change")
+        conf = node.get("confidence", 50)
+        if not isinstance(rate, (int, float)) or not math.isfinite(rate) or abs(rate) > 0.5:
+            continue
+        if not isinstance(conf, (int, float)):
+            conf = 50
+        conf_val = max(0, min(100, int(round(conf))))
+        direction = "bullish" if rate >= 0 else "bearish"
+        tier = "high" if conf_val >= 70 else ("medium" if conf_val >= 55 else "abstain")
+        rec = {
+            "id": f"{spec.symbol}:{base_day}:T{h}:llm:{model}",
+            "symbol": spec.symbol,
+            "name": spec.name,
+            "asset_type": spec.asset_type,
+            "market": spec.market,
+            "base_day": base_day,
+            "base_price": float(base_row["close"]),
+            "base_adjusted_price": float(base_row["adjusted_close"]),
+            "horizon": h,
+            "source": "llm",
+            "model_version": model,
+            "generated_at": now_iso,
+            "late": late,
+            "up_probability": round(0.5 + (conf_val - 50) / 100.0 * (1 if rate >= 0 else -1), 4),
+            "expected_return": round(float(rate), 6),
+            "target_ref_price": round(float(base_row["close"]) * (1.0 + float(rate)), 6),
+            "direction": direction,
+            "conviction": round(abs(conf_val - 50) / 50.0, 4),
+            "tier": tier,
+            "reason": str(node.get("reason") or "")[:120],
+            "status": "pending",
+            "target_day": None,
+            "actual_price": None,
+            "actual_return": None,
+            "hit": None,
+            "settled_at": None,
+        }
+        created.append(rec)
+    return created
+
+
+def _calc_live_stats(recs: list[dict]) -> dict:
+    total = len(recs)
+    settled = [r for r in recs if r.get("status") == "settled" and r.get("hit") is not None]
+    strict = [r for r in settled if not r.get("late")]
+    hits = sum(int(r["hit"]) for r in settled)
+    strict_hits = sum(int(r["hit"]) for r in strict)
+    return {
+        "total": total,
+        "pending": sum(1 for r in recs if r.get("status") == "pending"),
+        "settled": len(settled),
+        "hits": hits,
+        "hit_rate": round(hits / len(settled), 4) if settled else None,
+        "strict_settled": len(strict),
+        "strict_hits": strict_hits,
+        "strict_hit_rate": round(strict_hits / len(strict), 4) if strict else None,
+    }
+
+
+def update_and_export(
+    targets: tuple[AssetSpec, ...],
+    data: dict[str, list[dict]],
+    *,
+    records_path: Path = DEFAULT_RECORDS_PATH,
+    audit_path: Path = DEFAULT_AUDIT_PATH,
+    raw_backtest_path: Path = DEFAULT_RAW_BACKTEST_PATH,
+    site_dir: Path = DEFAULT_SITE_DIR,
+    rebuild_audit: bool = False,
+    now_utc: datetime | None = None,
+) -> dict:
+    """执行：1) 结算到期台账 2) 计算最新预测并幂等冻结 3) 生成盲测底牌 4) 导出静态看板数据。"""
+    now_utc = now_utc or datetime.now(SHANGHAI)
+    now_iso = now_utc.astimezone(SHANGHAI).isoformat(timespec="seconds")
+
+    records = load_records(records_path)
+    settled_n = settle_records(records, data, now_utc=now_utc)
+    records_by_id = {r["id"]: r for r in records}
+
+    audit = load_or_update_blind_audit(
+        targets,
+        data,
+        audit_path=audit_path,
+        raw_backtest_path=raw_backtest_path,
+        rebuild=rebuild_audit,
+    )
+
+    new_frozen = 0
+    per_symbol_latest: dict[str, dict[int, dict]] = {}
+    for spec in targets:
+        computed = compute_recent_and_latest(spec, data)
+        per_symbol_latest[spec.symbol] = computed
+        rows = data[spec.symbol]
+        base_row = rows[-1]
+        base_day = base_row["day"]
+        late = is_prediction_late(spec.market, base_day, now_utc)
+
+        for h in HORIZONS:
+            item = computed.get(h)
+            if item is None:
+                continue
+            lat = item["latest"]
+            rec_id = f"{spec.symbol}:{base_day}:T{h}:quant:{MODEL_VERSION}"
+            if rec_id not in records_by_id:
+                rec = {
+                    "id": rec_id,
+                    "symbol": spec.symbol,
+                    "name": spec.name,
+                    "asset_type": spec.asset_type,
+                    "market": spec.market,
+                    "base_day": base_day,
+                    "base_price": float(base_row["close"]),
+                    "base_adjusted_price": float(base_row["adjusted_close"]),
+                    "horizon": h,
+                    "source": "quant",
+                    "model_version": MODEL_VERSION,
+                    "generated_at": now_iso,
+                    "late": late,
+                    "up_probability": lat["up_probability"],
+                    "expected_return": lat["expected_return"],
+                    "target_ref_price": round(float(base_row["close"]) * (1.0 + lat["expected_return"]), 6),
+                    "direction": lat["direction"],
+                    "conviction": lat["conviction"],
+                    "tier": lat["tier"],
+                    "experts": lat["experts"],
+                    "status": "pending",
+                    "target_day": None,
+                    "actual_price": None,
+                    "actual_return": None,
+                    "hit": None,
+                    "settled_at": None,
+                }
+                records.append(rec)
+                records_by_id[rec_id] = rec
+                new_frozen += 1
+
+        # 可选独立大模型研判
+        llm_recs = maybe_run_llm_forecast(spec, data, records_by_id, now_utc=now_utc)
+        for lrec in llm_recs:
+            records.append(lrec)
+            records_by_id[lrec["id"]] = lrec
+            new_frozen += 1
+
+    save_records(records, records_path)
+
+    # 组装前端看板 JSON
+    symbol_bundles = []
+    for spec in targets:
+        rows = data[spec.symbol]
+        adj_arr = np.array([float(r["adjusted_close"]) for r in rows], dtype=np.float64)
+        tail_start = max(0, len(rows) - 90)
+        series = []
+        for idx in range(tail_start, len(rows)):
+            r = rows[idx]
+            prev_adj = float(rows[idx - 1]["adjusted_close"]) if idx > 0 else float(r["adjusted_close"])
+            chg = (float(r["adjusted_close"]) / prev_adj - 1.0) if prev_adj > 0 else 0.0
+            ma20 = float(np.mean(adj_arr[max(0, idx - 19) : idx + 1]))
+            ma60 = float(np.mean(adj_arr[max(0, idx - 59) : idx + 1]))
+            # 按最新真实价比例缩放展示均线（对齐图上最新收盘价）
+            scale = float(r["close"]) / float(r["adjusted_close"]) if float(r["adjusted_close"]) > 0 else 1.0
+            series.append({
+                "day": r["day"],
+                "close": round(float(r["close"]), 4),
+                "adjusted_close": round(float(r["adjusted_close"]), 4),
+                "chg_pct": round(chg * 100.0, 2),
+                "ma20": round(ma20 * scale, 4),
+                "ma60": round(ma60 * scale, 4),
+            })
+
+        base_close = float(rows[-1]["close"])
+        prev_close = float(rows[-2]["adjusted_close"]) if len(rows) >= 2 else float(rows[-1]["adjusted_close"])
+        last_chg = (float(rows[-1]["adjusted_close"]) / prev_close - 1.0) if prev_close > 0 else 0.0
+
+        sym_live_all = [r for r in records if r["symbol"] == spec.symbol]
+        sym_live_all.sort(key=lambda x: (x["base_day"], x["horizon"], x["generated_at"]), reverse=True)
+
+        latest_by_h: dict[str, dict] = {}
+        audit_by_h: dict[str, dict] = {}
+        sym_audit = (audit.get("symbols") or {}).get(spec.symbol) or {}
+        comp = per_symbol_latest.get(spec.symbol) or {}
+
+        for h in HORIZONS:
+            hk = str(h)
+            c_item = comp.get(h)
+            if c_item:
+                lat = c_item["latest"]
+                # 查找当日是否已有冻结记录（确保图表、卡片与台账完全一致）
+                frozen_id = f"{spec.symbol}:{rows[-1]['day']}:T{h}:quant:{MODEL_VERSION}"
+                frozen = records_by_id.get(frozen_id)
+                latest_by_h[hk] = {
+                    "base_day": rows[-1]["day"],
+                    "base_price": round(base_close, 4),
+                    "up_probability": frozen["up_probability"] if frozen else lat["up_probability"],
+                    "expected_return": frozen["expected_return"] if frozen else lat["expected_return"],
+                    "target_ref_price": round(
+                        base_close * (1.0 + (frozen["expected_return"] if frozen else lat["expected_return"])), 4
+                    ),
+                    "p20_ret": c_item["p20_ret"],
+                    "p80_ret": c_item["p80_ret"],
+                    "p20_price": round(base_close * (1.0 + c_item["p20_ret"]), 4),
+                    "p80_price": round(base_close * (1.0 + c_item["p80_ret"]), 4),
+                    "direction": frozen["direction"] if frozen else lat["direction"],
+                    "tier": frozen["tier"] if frozen else lat["tier"],
+                    "conviction": frozen["conviction"] if frozen else lat["conviction"],
+                    "experts": frozen.get("experts", lat["experts"]) if frozen else lat["experts"],
+                    "late": frozen.get("late", False) if frozen else False,
+                    "generated_at": frozen["generated_at"] if frozen else now_iso,
+                }
+            a_item = dict(sym_audit.get(hk) or {})
+            if c_item:
+                a_item["recent_oos"] = c_item["recent_oos"]
+            audit_by_h[hk] = a_item
+
+        live_stats_by_h = {
+            str(h): _calc_live_stats([r for r in sym_live_all if int(r["horizon"]) == h and r["source"] == "quant"])
+            for h in HORIZONS
+        }
+
+        symbol_bundles.append({
+            "symbol": spec.symbol,
+            "name": spec.name,
+            "asset_type": spec.asset_type,
+            "market": spec.market,
+            "latest_day": rows[-1]["day"],
+            "latest_price": round(base_close, 4),
+            "latest_chg_pct": round(last_chg * 100.0, 2),
+            "history_start": rows[0]["day"],
+            "history_count": len(rows),
+            "series": series,
+            "latest": latest_by_h,
+            "audit": audit_by_h,
+            "live_stats": live_stats_by_h,
+            "live_records": sym_live_all[:60],
+        })
+
+    quant_all = [r for r in records if r["source"] == "quant"]
+    llm_all = [r for r in records if r["source"] == "llm"]
+    bundle = {
+        "generated_at": now_iso,
+        "model_version": MODEL_VERSION,
+        "llm_enabled": bool(os.getenv("FORECAST_LLM_API_KEY", "").strip()),
+        "summary": {
+            "watchlist_count": len(symbol_bundles),
+            "new_frozen": new_frozen,
+            "newly_settled": settled_n,
+            "quant_live": _calc_live_stats(quant_all),
+            "llm_live": _calc_live_stats(llm_all),
+        },
+        "symbols": symbol_bundles,
+    }
+
+    site_dir.mkdir(parents=True, exist_ok=True)
+    if TEMPLATE_INDEX_HTML.is_file() and site_dir.resolve() != TEMPLATE_INDEX_HTML.parent.resolve():
+        shutil.copy2(TEMPLATE_INDEX_HTML, site_dir / "index.html")
+    json_str = json.dumps(bundle, ensure_ascii=False, indent=2)
+    (site_dir / "dashboard_data.json").write_text(json_str, encoding="utf-8")
+    (site_dir / "dashboard_data.js").write_text(
+        f"window.FORECAST_HUB_DATA = {json.dumps(bundle, ensure_ascii=False)};\n",
+        encoding="utf-8",
+    )
+    return bundle

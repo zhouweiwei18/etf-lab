@@ -1,0 +1,7 @@
+# 文档中心
+
+[项目首页](../README.md) · [更新日志](../CHANGELOG.md) · [协作约定](../AGENTS.md)
+
+## 核心文档
+
+- [指数与基金自动预测台账](research/index-fund-forecast-hub.md)：跨市场指数与场内外基金的数据口径、无未来函数对齐规则、多年盲测底牌与 GitHub 定时更新流程。

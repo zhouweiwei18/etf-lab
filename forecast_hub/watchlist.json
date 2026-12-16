@@ -1,0 +1,66 @@
+[
+  {
+    "symbol": "US.NDX",
+    "name": "纳斯达克100",
+    "asset_type": "us_index",
+    "market": "US",
+    "source_code": "^NDX",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "US.SPX",
+    "name": "标普500",
+    "asset_type": "us_index",
+    "market": "US",
+    "source_code": "^GSPC",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "CN.000132",
+    "name": "上证100",
+    "asset_type": "cn_index",
+    "market": "CN",
+    "source_code": "sh000132",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "CN.000300",
+    "name": "沪深300",
+    "asset_type": "cn_index",
+    "market": "CN",
+    "source_code": "sh000300",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "CN.399006",
+    "name": "创业板指",
+    "asset_type": "cn_index",
+    "market": "CN",
+    "source_code": "sz399006",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "CN.000688",
+    "name": "科创50",
+    "asset_type": "cn_index",
+    "market": "CN",
+    "source_code": "sh000688",
+    "ext_lead_symbol": "US.SPX"
+  },
+  {
+    "symbol": "SH.518880",
+    "name": "华安黄金ETF",
+    "asset_type": "cn_etf",
+    "market": "CN",
+    "source_code": "sh518880",
+    "ext_lead_symbol": "MACRO.GOLD"
+  },
+  {
+    "symbol": "FUND.000216",
+    "name": "华安黄金ETF联接A",
+    "asset_type": "cn_fund",
+    "market": "CN",
+    "source_code": "000216",
+    "ext_lead_symbol": "MACRO.GOLD"
+  }
+]

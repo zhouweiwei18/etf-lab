@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>指数与基金走势预测台账 · Forecast Hub</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --bull: #dc2626;
+      --bull-bg: rgba(220, 38, 38, 0.10);
+      --bear: #16a34a;
+      --bear-bg: rgba(22, 163, 74, 0.10);
+      --warn: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.12);
+      --neutral: #475569;
+      --neutral-bg: rgba(100, 116, 139, 0.12);
+      --future-bg: rgba(37, 99, 235, 0.045);
+      --band-fill: rgba(37, 99, 235, 0.14);
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-soft: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --bull: #f87171;
+      --bull-bg: rgba(248, 113, 113, 0.14);
+      --bear: #4ade80;
+      --bear-bg: rgba(74, 222, 128, 0.14);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.14);
+      --neutral: #cbd5e1;
+      --neutral-bg: rgba(148, 163, 184, 0.14);
+      --future-bg: rgba(96, 165, 250, 0.06);
+      --band-fill: rgba(96, 165, 250, 0.18);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 20px 42px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      box-shadow: var(--shadow);
+    }
+    .segmented button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .segmented button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin: 4px 0 2px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .watchlist-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .watch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+    }
+    .watch-card:hover {
+      border-color: var(--accent);
+    }
+    .watch-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow);
+    }
+
+    .wc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .wc-name {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .wc-code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+    .wc-price-col {
+      text-align: right;
+      font-family: var(--mono);
+    }
+    .wc-price {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .wc-chg {
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .wc-mid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-bull { background: var(--bull-bg); color: var(--bull); }
+    .badge-bear { background: var(--bear-bg); color: var(--bear); }
+    .badge-abstain { background: var(--neutral-bg); color: var(--neutral); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-info { background: var(--accent-soft); color: var(--accent); }
+
+    .wc-bar-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .wc-bar {
+      flex: 1;
+      height: 5px;
+      background: var(--surface-soft);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .wc-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+    }
+
+    .detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .detail-title {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .detail-title h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .detail-title .code {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .detail-sub {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .honest-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .chart-head h3 {
+      margin: 0;
+      font-size: 14.5px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      vertical-align: middle;
+      margin-right: 4px;
+      border-radius: 2px;
+    }
+    .chart-readout {
+      min-height: 20px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .chart-wrap {
+      width: 100%;
+      overflow: hidden;
+    }
+    svg.forecast-svg {
+      width: 100%;
+      height: 290px;
+      display: block;
+      user-select: none;
+    }
+
+    .horizon-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .h-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 13px;
+    }
+    .h-card.active {
+      border-color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .h-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .h-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .h-ret {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin: 2px 0;
+    }
+    .h-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .experts-row {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .audit-metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .am-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+    }
+    .am-label { font-size: 11.5px; color: var(--text-muted); }
+    .am-val { font-size: 16px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+    .am-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    .bull { color: var(--bull); }
+    .bear { color: var(--bear); }
+    .muted { color: var(--text-muted); }
+
+    .filter-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .footnote {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .watchlist-panel {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .audit-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 12px 12px 32px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .watchlist-panel { grid-template-columns: 1fr; }
+      .horizon-cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>指数与基金走势预测台账</h1>
+        <div class="meta" id="headerMeta">正在加载预测数据…</div>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="tablist" aria-label="预测周期">
+          <button type="button" data-horizon="5">T+5 交易日</button>
+          <button type="button" data-horizon="10" class="active">T+10 交易日</button>
+          <button type="button" data-horizon="20">T+20 交易日</button>
+        </div>
+        <button type="button" class="theme-btn" id="themeBtn">切换深色</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <main class="workspace">
+      <aside class="watchlist-panel" id="watchlistPanel"></aside>
+      <section class="detail-panel" id="detailPanel"></section>
+    </main>
+
+    <p class="footnote">
+      仅用于个人量化研究与历史准确率核验，不构成任何投资建议。美股/A股/场外基金按各自收盘时点与跨市场无未来函数规则冻结记录。
+    </p>
+  </div>
+
+  <script src="dashboard_data.js"></script>
+  <script>
+    (function () {
+      const TYPE_LABELS = {
+        us_index: "美股指数",
+        cn_index: "A股指数",
+        cn_etf: "场内ETF",
+        cn_fund: "场外基金",
+      };
+      const TIER_LABELS = {
+        high: "高把握",
+        medium: "中把握",
+        abstain: "观望",
+      };
+
+      let state = {
+        data: window.FORECAST_HUB_DATA || null,
+        horizon: 10,
+        selectedSymbol: null,
+        activeTab: "audit", // "live" | "audit"
+        onlyHighAudit: false,
+      };
+
+      // 主题初始化
+      const savedTheme = localStorage.getItem("fh_theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const initialTheme = savedTheme || (prefersDark ? "dark" : "light");
+      applyTheme(initialTheme);
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        const btn = document.getElementById("themeBtn");
+        if (btn) btn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+      }
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "light";
+        const next = cur === "dark" ? "light" : "dark";
+        localStorage.setItem("fh_theme", next);
+        applyTheme(next);
+      });
+
+      document.querySelectorAll(".segmented button[data-horizon]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.horizon = Number(btn.dataset.horizon);
+          document.querySelectorAll(".segmented button[data-horizon]").forEach((b) => {
+            b.classList.toggle("active", Number(b.dataset.horizon) === state.horizon);
+          });
+          renderAll();
+        });
+      });
+
+      function fmtPct(val, signed = true, digits = 2) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "—";
+        const pct = val * 100;
+        const prefix = signed && pct > 0 ? "+" : "";
+        return prefix + pct.toFixed(digits) + "%";
+      }
+
+      function fmtProb(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "—";
+        return (val * 100).toFixed(1) + "%";
+      }
+
+      function fmtPrice(val, sym) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "—";
+        const digits = (sym.startsWith("SH.") || sym.startsWith("SZ.") || sym.startsWith("FUND.")) ? 4 : 2;
+        return Number(val).toFixed(digits);
+      }
+
+      function tierBadgeHtml(pred) {
+        if (!pred) return `<span class="badge badge-abstain">暂无</span>`;
+        if (pred.tier === "abstain") {
+          return `<span class="badge badge-abstain">建议观望 · ${fmtPct(pred.expected_return, true, 1)}</span>`;
+        }
+        const cls = pred.direction === "bullish" ? "badge-bull" : "badge-bear";
+        const dirText = pred.direction === "bullish" ? "看多" : "看空";
+        return `<span class="badge ${cls}">${TIER_LABELS[pred.tier]}${dirText} · ${fmtPct(pred.expected_return, true, 1)}</span>`;
+      }
+
+      function reliabilityBadgeHtml(audit) {
+        if (!audit || !audit.reliability_grade) return `<span class="badge badge-abstain">暂无盲测</span>`;
+        if (audit.reliability_grade === "effective") {
+          return `<span class="badge badge-info">● ${audit.reliability_label}</span>`;
+        }
+        if (audit.reliability_grade === "trend_beta") {
+          return `<span class="badge badge-warn">▲ ${audit.reliability_label}</span>`;
+        }
+        return `<span class="badge badge-abstain">○ ${audit.reliability_label}</span>`;
+      }
+
+      function renderKPIs() {
+        const d = state.data;
+        const hk = String(state.horizon);
+        const syms = d.symbols || [];
+        let hiBull = 0, hiBear = 0, midCnt = 0, abstainCnt = 0;
+        let highAccs = [], baseAccs = [], legAccs = [];
+        let strongest = null;
+
+        syms.forEach((s) => {
+          const p = s.latest && s.latest[hk];
+          const a = s.audit && s.audit[hk];
+          if (p) {
+            if (p.tier === "high") {
+              if (p.direction === "bullish") hiBull++; else hiBear++;
+            } else if (p.tier === "medium") {
+              midCnt++;
+            } else {
+              abstainCnt++;
+            }
+            if (!strongest || p.conviction > strongest.p.conviction) {
+              strongest = { s, p };
+            }
+          }
+          if (a) {
+            if (typeof a.high_acc === "number") highAccs.push(a.high_acc);
+            if (typeof a.baseline_acc === "number") baseAccs.push(a.baseline_acc);
+            if (typeof a.legacy_acc === "number") legAccs.push(a.legacy_acc);
+          }
+        });
+
+        const avg = (arr) => arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : null;
+        const ql = d.summary && d.summary.quant_live ? d.summary.quant_live : { total: 0, settled: 0, hit_rate: null };
+
+        const strongestText = strongest
+          ? `${strongest.s.name} ${strongest.p.direction === "bullish" ? "看多" : "看空"} ${fmtPct(strongest.p.expected_return, true, 1)}`
+          : "—";
+
+        document.getElementById("kpiGrid").innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-label">T+${state.horizon} 今日信号分布 (${syms.length}只)</div>
+            <div class="kpi-value">${hiBull + hiBear} <span style="font-size:13px;font-weight:600;color:var(--text-muted)">只高把握</span></div>
+            <div class="kpi-sub">看多 ${hiBull} · 看空 ${hiBear} · 中把握 ${midCnt} · 观望 ${abstainCnt}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">关注池 8 年高把握均值胜率</div>
+            <div class="kpi-value">${fmtProb(avg(highAccs))}</div>
+            <div class="kpi-sub">朴素基准 ${fmtProb(avg(baseAccs))} · 原8因子 ${fmtProb(avg(legAccs))}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">实盘冻结台账累计</div>
+            <div class="kpi-value">${ql.total} <span style="font-size:13px;font-weight:600;color:var(--text-muted)">条已冻结</span></div>
+            <div class="kpi-sub">已到期 ${ql.settled} 条 · 实盘命中率 ${ql.hit_rate !== null ? fmtProb(ql.hit_rate) : "待首批到期"}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">T+${state.horizon} 当前最强信号</div>
+            <div class="kpi-value" style="font-size:17px;line-height:1.45">${strongestText}</div>
+            <div class="kpi-sub">${strongest ? `上涨概率 ${fmtProb(strongest.p.up_probability)} · 把握度 ${(strongest.p.conviction * 100).toFixed(0)}分` : "暂无数据"}</div>
+          </div>
+        `;
+      }
+
+      function renderWatchlist() {
+        const hk = String(state.horizon);
+        const container = document.getElementById("watchlistPanel");
+        container.innerHTML = "";
+        (state.data.symbols || []).forEach((s) => {
+          const pred = s.latest && s.latest[hk];
+          const audit = s.audit && s.audit[hk];
+          const chgCls = s.latest_chg_pct >= 0 ? "bull" : "bear";
+          const hiAcc = audit && typeof audit.high_acc === "number" ? audit.high_acc : null;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "watch-card" + (s.symbol === state.selectedSymbol ? " active" : "");
+          btn.innerHTML = `
+            <div class="wc-top">
+              <div>
+                <div class="wc-name">${s.name}</div>
+                <div class="wc-code">${s.symbol} · ${TYPE_LABELS[s.asset_type] || s.asset_type} · ${s.latest_day}</div>
+              </div>
+              <div class="wc-price-col">
+                <div class="wc-price">${fmtPrice(s.latest_price, s.symbol)}</div>
+                <div class="wc-chg ${chgCls}">${s.latest_chg_pct >= 0 ? "+" : ""}${s.latest_chg_pct.toFixed(2)}%</div>
+              </div>
+            </div>
+            <div class="wc-mid">
+              ${tierBadgeHtml(pred)}
+              ${reliabilityBadgeHtml(audit)}
+            </div>
+            <div class="wc-bar-wrap">
+              <span>8年高把握 ${fmtProb(hiAcc)}</span>
+              <div class="wc-bar"><span style="width:${hiAcc ? Math.min(100, Math.round(hiAcc * 100)) : 0}%"></span></div>
+              <span>${audit && audit.high_coverage ? Math.round(audit.high_coverage * 100) + "%出手" : "—"}</span>
+            </div>
+          `;
+          btn.addEventListener("click", () => {
+            state.selectedSymbol = s.symbol;
+            renderWatchlist();
+            renderDetail();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderChartSVG(symObj) {
+        const hist = (symObj.series || []).slice(-60);
+        if (!hist.length) return "<p class='muted'>暂无行情序列</p>";
+
+        const latest5 = symObj.latest["5"];
+        const latest10 = symObj.latest["10"];
+        const latest20 = symObj.latest["20"];
+        const baseClose = hist[hist.length - 1].close;
+
+        // 收集 Y 轴所有数值以防越界
+        let allVals = [];
+        hist.forEach((p) => {
+          allVals.push(p.close, p.ma20, p.ma60);
+        });
+        [latest5, latest10, latest20].forEach((n) => {
+          if (n) allVals.push(n.target_ref_price, n.p20_price, n.p80_price);
+        });
+        const rawMin = Math.min(...allVals);
+        const rawMax = Math.max(...allVals);
+        const padY = (rawMax - rawMin) * 0.08 || rawMax * 0.02;
+        const yMin = rawMin - padY;
+        const yMax = rawMax + padY;
+
+        const W = 820, H = 290;
+        const padL = 56, padR = 24, padT = 20, padB = 30;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const histCount = hist.length;
+        const totalSlots = histCount - 1 + 20; // 左侧 60 日，右侧 20 日未来区
+
+        const xOf = (idx) => padL + (idx / totalSlots) * plotW;
+        const yOf = (val) => padT + (1 - (val - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
+
+        const closePath = hist.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.close).toFixed(1)}`).join(" ");
+        const ma20Path = hist.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.ma20).toFixed(1)}`).join(" ");
+        const ma60Path = hist.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.ma60).toFixed(1)}`).join(" ");
+
+        const baseIdx = histCount - 1;
+        const xBase = xOf(baseIdx);
+        const futureNodes = [
+          { h: 5, pred: latest5 },
+          { h: 10, pred: latest10 },
+          { h: 20, pred: latest20 },
+        ].filter((x) => x.pred);
+
+        let predPath = `M${xBase.toFixed(1)},${yOf(baseClose).toFixed(1)}`;
+        let upperPts = [`${xBase.toFixed(1)},${yOf(baseClose).toFixed(1)}`];
+        let lowerPts = [`${xBase.toFixed(1)},${yOf(baseClose).toFixed(1)}`];
+        futureNodes.forEach(({ h, pred }) => {
+          const x = xOf(baseIdx + h).toFixed(1);
+          predPath += ` L${x},${yOf(pred.target_ref_price).toFixed(1)}`;
+          upperPts.push(`${x},${yOf(pred.p80_price).toFixed(1)}`);
+          lowerPts.unshift(`${x},${yOf(pred.p20_price).toFixed(1)}`);
+        });
+        const bandPoly = upperPts.concat(lowerPts).join(" ");
+
+        // Y 轴网格线（4 档）
+        let gridHtml = "";
+        for (let i = 0; i <= 4; i++) {
+          const v = yMin + (i / 4) * (yMax - yMin);
+          const y = yOf(v).toFixed(1);
+          gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" />`;
+          gridHtml += `<text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10.5" font-family="var(--mono)">${fmtPrice(v, symObj.symbol)}</text>`;
+        }
+
+        const dotsHtml = futureNodes.map(({ h, pred }) => {
+          const cx = xOf(baseIdx + h).toFixed(1);
+          const cy = yOf(pred.target_ref_price).toFixed(1);
+          const isSel = h === state.horizon;
+          const color = pred.direction === "bullish" ? "var(--bull)" : "var(--bear)";
+          const r = isSel ? 5.5 : 4;
+          const labelY = Number(cy) > padT + 22 ? Number(cy) - 9 : Number(cy) + 15;
+          return `
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="var(--surface)" stroke-width="1.5" />
+            <text x="${cx}" y="${labelY}" text-anchor="middle" fill="${color}" font-size="11" font-weight="${isSel ? "700" : "600"}" font-family="var(--mono)">
+              T+${h} ${fmtPct(pred.expected_return, true, 1)}
+            </text>
+          `;
+        }).join("");
+
+        const xTicks = [
+          { idx: 0, label: hist[0].day.slice(5) },
+          { idx: Math.floor(histCount / 2), label: hist[Math.floor(histCount / 2)].day.slice(5) },
+          { idx: baseIdx, label: hist[baseIdx].day.slice(5) + "(基准)" },
+          { idx: baseIdx + 10, label: "+10日" },
+          { idx: baseIdx + 20, label: "+20日" },
+        ];
+        const xTicksHtml = xTicks.map((t) =>
+          `<text x="${xOf(t.idx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--mono)">${t.label}</text>`
+        ).join("");
+
+        return `
+          <svg class="forecast-svg" id="forecastSvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+            <rect x="${xBase.toFixed(1)}" y="${padT}" width="${(W - padR - xBase).toFixed(1)}" height="${plotH}" fill="var(--future-bg)" />
+            ${gridHtml}
+            <line x1="${xBase.toFixed(1)}" y1="${padT}" x2="${xBase.toFixed(1)}" y2="${H - padB}" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="4,3" />
+            <path d="${ma60Path}" fill="none" stroke="#f59e0b" stroke-width="1.3" stroke-opacity="0.7" stroke-dasharray="4,3" />
+            <path d="${ma20Path}" fill="none" stroke="#64748b" stroke-width="1.4" stroke-opacity="0.8" stroke-dasharray="3,2" />
+            <path d="${closePath}" fill="none" stroke="var(--text)" stroke-width="2" />
+            <polygon points="${bandPoly}" fill="var(--band-fill)" />
+            <path d="${predPath}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="5,4" />
+            ${dotsHtml}
+            ${xTicksHtml}
+            <line id="crosshairLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="var(--text-muted)" stroke-opacity="0" stroke-dasharray="2,2" />
+          </svg>
+        `;
+      }
+
+      function attachChartHover(symObj) {
+        const svg = document.getElementById("forecastSvg");
+        const readout = document.getElementById("chartReadout");
+        const line = document.getElementById("crosshairLine");
+        if (!svg || !readout || !line) return;
+
+        const hist = (symObj.series || []).slice(-60);
+        const baseIdx = hist.length - 1;
+        const totalSlots = baseIdx + 20;
+        const padL = 56, padR = 24, W = 820;
+        const plotW = W - padL - padR;
+
+        svg.addEventListener("mousemove", (ev) => {
+          const rect = svg.getBoundingClientRect();
+          const relX = ((ev.clientX - rect.left) / rect.width) * W;
+          const slot = Math.round(((relX - padL) / plotW) * totalSlots);
+          if (slot >= 0 && slot <= baseIdx) {
+            const p = hist[slot];
+            const x = padL + (slot / totalSlots) * plotW;
+            line.setAttribute("x1", x.toFixed(1));
+            line.setAttribute("x2", x.toFixed(1));
+            line.setAttribute("stroke-opacity", "0.65");
+            readout.textContent = `${p.day}  收盘 ${fmtPrice(p.close, symObj.symbol)} (${p.chg_pct >= 0 ? "+" : ""}${p.chg_pct.toFixed(2)}%)  |  MA20 ${fmtPrice(p.ma20, symObj.symbol)}  |  MA60 ${fmtPrice(p.ma60, symObj.symbol)}`;
+          } else if (slot > baseIdx && slot <= totalSlots) {
+            const h = slot - baseIdx;
+            const nearest = h <= 7 ? 5 : (h <= 15 ? 10 : 20);
+            const pred = symObj.latest[String(nearest)];
+            if (pred) {
+              const x = padL + ((baseIdx + nearest) / totalSlots) * plotW;
+              line.setAttribute("x1", x.toFixed(1));
+              line.setAttribute("x2", x.toFixed(1));
+              line.setAttribute("stroke-opacity", "0.65");
+              readout.textContent = `未来 T+${nearest} 节点  预期 ${fmtPct(pred.expected_return, true, 2)} → 参考价 ${fmtPrice(pred.target_ref_price, symObj.symbol)}  |  历史误差带(P20~P80): ${fmtPrice(pred.p20_price, symObj.symbol)} ~ ${fmtPrice(pred.p80_price, symObj.symbol)}`;
+            }
+          }
+        });
+        svg.addEventListener("mouseleave", () => {
+          line.setAttribute("stroke-opacity", "0");
+          readout.textContent = "提示：将鼠标移到图上可查看每日真实收盘、均线与未来各节点历史误差参考区间。";
+        });
+      }
+
+      function renderDetail() {
+        const symObj = (state.data.symbols || []).find((x) => x.symbol === state.selectedSymbol);
+        if (!symObj) return;
+        const hk = String(state.horizon);
+        const curPred = symObj.latest && symObj.latest[hk];
+        const curAudit = symObj.audit && symObj.audit[hk];
+        const liveStats = symObj.live_stats && symObj.live_stats[hk];
+
+        let honestTip = "该标的在 8 年样本外高把握条件下表现稳健，可结合多空概率与误差带做决策参考。";
+        if (curAudit && curAudit.reliability_grade === "trend_beta") {
+          honestTip = "坦诚提示：该美股指数过去 8 年处于长期慢牛，模型表面高胜率主要顺应了大盘上涨基准（多空平衡准确率约 50%），看空拐点预测胜率有限，请勿将系统当成抄底逃顶神器。";
+        } else if (curAudit && curAudit.reliability_grade === "caution") {
+          honestTip = "坦诚提示：该标的在历史盲测中未显著跑赢朴素基准（纯日线量价+宏观特征触及天花板），请将其视为观察与辅助对账样本，谨慎参考。";
+        }
+
+        const horizonCardsHtml = [5, 10, 20].map((h) => {
+          const p = symObj.latest && symObj.latest[String(h)];
+          if (!p) return `<div class="h-card"><div class="h-title">T+${h}</div><p class="muted">暂无数据</p></div>`;
+          const cls = p.tier === "abstain" ? "muted" : (p.direction === "bullish" ? "bull" : "bear");
+          const exp = p.experts || {};
+          return `
+            <div class="h-card ${h === state.horizon ? "active" : ""}">
+              <div class="h-top">
+                <span class="h-title">未来 ${h} 个交易日</span>
+                ${tierBadgeHtml(p)}
+              </div>
+              <div class="h-ret ${cls}">${fmtPct(p.expected_return, true, 2)}</div>
+              <div class="h-meta">参考价 ${fmtPrice(p.target_ref_price, symObj.symbol)} · 上涨概率 ${fmtProb(p.up_probability)}</div>
+              <div class="h-meta" style="margin-top:2px">P20~P80 区间: ${fmtPrice(p.p20_price, symObj.symbol)} ~ ${fmtPrice(p.p80_price, symObj.symbol)}</div>
+              <div class="experts-row">
+                <span>线性 ${fmtProb(exp.linear)}</span>
+                <span>近邻 ${fmtProb(exp.knn)}</span>
+                <span>树桩 ${fmtProb(exp.stumps)}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        let tabBodyHtml = "";
+        if (state.activeTab === "live") {
+          const rows = (symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon);
+          const rowsHtml = rows.length ? rows.map((r) => `
+            <tr>
+              <td>${r.base_day}</td>
+              <td>${r.source === "llm" ? `AI (${r.model_version})` : "量化集成"}</td>
+              <td>${r.late ? `<span class="badge badge-warn">盘中生成</span>` : `<span class="badge badge-info">收盘冻结</span>`}</td>
+              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${fmtPct(r.expected_return, true, 2)}</td>
+              <td>${TIER_LABELS[r.tier] || r.tier}</td>
+              <td>${r.target_day || "待到期"}</td>
+              <td class="num">${r.actual_return !== null ? fmtPct(r.actual_return, true, 2) : "—"}</td>
+              <td>${r.hit === 1 ? `<span class="badge badge-bull">命中</span>` : (r.hit === 0 ? `<span class="badge badge-bear">未中</span>` : `<span class="muted">等待中</span>`)}</td>
+            </tr>
+          `).join("") : `<tr><td colspan="8" class="muted" style="text-align:center;padding:18px">该周期暂无实盘冻结记录</td></tr>`;
+
+          tabBodyHtml = `
+            <div class="audit-metrics">
+              <div class="am-box"><div class="am-label">累计冻结</div><div class="am-val">${liveStats ? liveStats.total : 0}</div><div class="am-sub">待到期 ${liveStats ? liveStats.pending : 0}</div></div>
+              <div class="am-box"><div class="am-label">已到期结算</div><div class="am-val">${liveStats ? liveStats.settled : 0}</div><div class="am-sub">严格收盘 ${liveStats ? liveStats.strict_settled : 0}</div></div>
+              <div class="am-box"><div class="am-label">实盘命中率</div><div class="am-val">${liveStats && liveStats.hit_rate !== null ? fmtProb(liveStats.hit_rate) : "—"}</div><div class="am-sub">严格前瞻 ${liveStats && liveStats.strict_hit_rate !== null ? fmtProb(liveStats.strict_hit_rate) : "—"}</div></div>
+              <div class="am-box"><div class="am-label">当前基准日</div><div class="am-val" style="font-size:14px">${symObj.latest_day}</div><div class="am-sub">${curPred && curPred.late ? "今日盘中补记" : "收盘前瞻冻结"}</div></div>
+              <div class="am-box"><div class="am-label">大模型独立比拼</div><div class="am-val" style="font-size:14px">${state.data.llm_enabled ? "已开启" : "未配置密钥"}</div><div class="am-sub">GitHub Secrets 可配</div></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>基准日</th><th>模型来源</th><th>冻结时效</th><th class="num">预测涨跌</th><th>把握</th><th>到期日</th><th class="num">实际涨跌</th><th>结果</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          const oosList = (curAudit && curAudit.recent_oos ? curAudit.recent_oos : [])
+            .filter((r) => !state.onlyHighAudit || r.tier === "high");
+          const oosRowsHtml = oosList.length ? oosList.map((r) => `
+            <tr>
+              <td>${r.base_day}</td>
+              <td>${r.target_day}</td>
+              <td class="num ${r.direction === "bullish" ? "bull" : "bear"}">${fmtPct(r.expected_return, true, 2)}</td>
+              <td class="num">${fmtProb(r.up_probability)}</td>
+              <td>${TIER_LABELS[r.tier] || r.tier}</td>
+              <td class="num ${r.actual_return >= 0 ? "bull" : "bear"}">${fmtPct(r.actual_return, true, 2)}</td>
+              <td>${r.hit === 1 ? `<span class="badge badge-bull">命中</span>` : `<span class="badge badge-bear">未中</span>`}</td>
+            </tr>
+          `).join("") : `<tr><td colspan="7" class="muted" style="text-align:center;padding:18px">当前筛选下无样本外记录</td></tr>`;
+
+          tabBodyHtml = `
+            <div class="audit-metrics">
+              <div class="am-box"><div class="am-label">高把握命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.high_acc) : "—"}</div><div class="am-sub">出手覆盖 ${curAudit && curAudit.high_coverage ? Math.round(curAudit.high_coverage * 100) + "%" : "—"} (${curAudit ? curAudit.high_samples : 0}次)</div></div>
+              <div class="am-box"><div class="am-label">非重叠独立命中率</div><div class="am-val">${curAudit ? fmtProb(curAudit.non_overlap_acc) : "—"}</div><div class="am-sub">${curAudit ? curAudit.non_overlap_samples : 0} 个独立窗口</div></div>
+              <div class="am-box"><div class="am-label">全量 vs 朴素基准</div><div class="am-val">${curAudit ? fmtProb(curAudit.full_acc) : "—"}</div><div class="am-sub">基准 ${curAudit ? fmtProb(curAudit.baseline_acc) : "—"} · 旧版 ${curAudit ? fmtProb(curAudit.legacy_acc) : "—"}</div></div>
+              <div class="am-box"><div class="am-label">多空平衡准确率</div><div class="am-val">${curAudit ? fmtProb(curAudit.balanced_acc) : "—"}</div><div class="am-sub">多 ${curAudit ? fmtProb(curAudit.bullish_prec) : "—"} / 空 ${curAudit ? fmtProb(curAudit.bearish_prec) : "—"}</div></div>
+              <div class="am-box"><div class="am-label">最大回撤对照</div><div class="am-val" style="font-size:14px">${curAudit ? fmtPct(curAudit.bh_mdd, false, 1) : "—"} → ${curAudit ? fmtPct(curAudit.sig_mdd, false, 1) : "—"}</div><div class="am-sub">${curAudit ? `${curAudit.eval_start} ~ ${curAudit.eval_end}` : ""}</div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+              <span class="muted" style="font-size:12px">以下为最近 30 期已到期严格样本外滚动回放（非实盘冻结记录，每期仅使用基准日及以前数据预测）：</span>
+              <label class="filter-check"><input type="checkbox" id="onlyHighChk" ${state.onlyHighAudit ? "checked" : ""} /> 仅看高把握出手</label>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>基准日</th><th>到期日</th><th class="num">当时预测</th><th class="num">上涨概率</th><th>把握</th><th class="num">实际涨跌</th><th>结果</th></tr></thead>
+                <tbody>${oosRowsHtml}</tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        document.getElementById("detailPanel").innerHTML = `
+          <div class="card">
+            <div class="detail-header">
+              <div>
+                <div class="detail-title">
+                  <h2>${symObj.name}</h2>
+                  <span class="code">${symObj.symbol}</span>
+                  ${reliabilityBadgeHtml(curAudit)}
+                </div>
+                <div class="detail-sub">最新收盘 (${symObj.latest_day})：<strong>${fmtPrice(symObj.latest_price, symObj.symbol)}</strong>（${symObj.latest_chg_pct >= 0 ? "+" : ""}${symObj.latest_chg_pct.toFixed(2)}%）· 历史区间 ${symObj.history_start} 起共 ${symObj.history_count} 个交易日</div>
+              </div>
+              <div>${tierBadgeHtml(curPred)}</div>
+            </div>
+            <div class="honest-banner">
+              <span>${honestTip}</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="chart-head">
+              <h3>近 60 日实际走势与未来 5 / 10 / 20 日预测路径</h3>
+              <div class="chart-legend">
+                <span><i class="legend-dot" style="background:var(--text)"></i>实际收盘</span>
+                <span><i class="legend-dot" style="background:#64748b"></i>MA20</span>
+                <span><i class="legend-dot" style="background:#f59e0b"></i>MA60</span>
+                <span><i class="legend-dot" style="background:var(--accent)"></i>预测中值路径</span>
+                <span><i class="legend-dot" style="background:var(--band-fill);height:8px"></i>历史误差带(P20~P80)</span>
+              </div>
+            </div>
+            <div class="chart-readout" id="chartReadout">提示：将鼠标移到图上可查看每日真实收盘、均线与未来各节点历史误差参考区间。</div>
+            <div class="chart-wrap">${renderChartSVG(symObj)}</div>
+          </div>
+
+          <div class="horizon-cards">${horizonCardsHtml}</div>
+
+          <div class="card">
+            <div class="tabs-bar">
+              <div class="segmented" role="tablist">
+                <button type="button" id="tabAuditBtn" class="${state.activeTab === "audit" ? "active" : ""}">8年盲测底牌 & 近30期复盘</button>
+                <button type="button" id="tabLiveBtn" class="${state.activeTab === "live" ? "active" : ""}">实盘冻结台账 (${(symObj.live_records || []).filter((r) => Number(r.horizon) === state.horizon).length})</button>
+              </div>
+            </div>
+            ${tabBodyHtml}
+          </div>
+        `;
+
+        document.getElementById("tabAuditBtn").addEventListener("click", () => {
+          state.activeTab = "audit";
+          renderDetail();
+        });
+        document.getElementById("tabLiveBtn").addEventListener("click", () => {
+          state.activeTab = "live";
+          renderDetail();
+        });
+        const chk = document.getElementById("onlyHighChk");
+        if (chk) {
+          chk.addEventListener("change", (e) => {
+            state.onlyHighAudit = e.target.checked;
+            renderDetail();
+          });
+        }
+        attachChartHover(symObj);
+      }
+
+      function renderAll() {
+        if (!state.data || !state.data.symbols || !state.data.symbols.length) {
+          document.getElementById("headerMeta").textContent = "未找到 dashboard_data.js，请先运行 python scripts/update_forecast_hub.py";
+          return;
+        }
+        if (!state.selectedSymbol) {
+          state.selectedSymbol = state.data.symbols[0].symbol;
+        }
+        document.getElementById("headerMeta").textContent =
+          `模型 ${state.data.model_version} · 最近更新 ${state.data.generated_at} · 实盘记录与历史盲测严格隔离`;
+        renderKPIs();
+        renderWatchlist();
+        renderDetail();
+      }
+
+      if (state.data) {
+        renderAll();
+      } else {
+        fetch("dashboard_data.json")
+          .then((r) => r.json())
+          .then((json) => {
+            state.data = json;
+            renderAll();
+          })
+          .catch(() => {
+            renderAll();
+          });
+      }
+    })();
+  </script>
+</body>
+</html>
