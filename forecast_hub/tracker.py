@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime
 import json
 import math
 import os
@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from .sessions import adjacent_session
 from .annual import annual_plans
 from .selection import shadow
 from .review import make_review
@@ -46,19 +47,11 @@ DEFAULT_SITE_DIR = ROOT / "data" / "forecast_hub_site"
 TEMPLATE_INDEX_HTML = ROOT / "site" / "index.html"
 
 
-
-def _next_weekday_iso(day_str: str) -> str:
-    d = date.fromisoformat(day_str) + timedelta(days=1)
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return d.isoformat()
-
-
 def is_prediction_late(market: str, base_day: str, now_utc: datetime) -> bool:
     """判断生成预测时刻是否已越过下一交易日开盘 09:30（越过则标为迟发，不计入严格前瞻胜率）。"""
     tz = NEW_YORK if market == "US" else SHANGHAI
     now_local = now_utc.astimezone(tz)
-    next_bday = _next_weekday_iso(base_day)
+    next_bday = adjacent_session(market, base_day, 1)
     today_local = now_local.date().isoformat()
     if today_local > next_bday:
         return True
@@ -506,9 +499,10 @@ def update_and_export(
             raise ValueError(
                 f"{spec.symbol} 最新行情日 {latest_day} 早于台账已冻结日 {max(frozen_days)}，疑似数据源回退，停止冻结"
             )
-    settled_n = settle_records(records, data, now_utc=now_utc)
-    v2_settled_n = settle_records(v2_records, data, now_utc=now_utc)
-    vol_settled_n = settle_vol_risk_records(vol_records, data, now_utc=now_utc)
+    settlement_data = {s.symbol: data[s.symbol] for s in targets}
+    settled_n = settle_records(records, settlement_data, now_utc=now_utc)
+    v2_settled_n = settle_records(v2_records, settlement_data, now_utc=now_utc)
+    vol_settled_n = settle_vol_risk_records(vol_records, settlement_data, now_utc=now_utc)
     records_by_id = {r["id"]: r for r in records}
     v2_by_id = {r["id"]: r for r in v2_records}
     vol_by_id = {r["id"]: r for r in vol_records}

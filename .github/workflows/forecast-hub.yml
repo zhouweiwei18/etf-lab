@@ -10,6 +10,10 @@ on:
     # 北京时间次日 06:30（美股核心指数收盘后，覆盖冬夏令时）
     - cron: "30 22 * * 1-5"
 
+    # 北京时间 19:45 和次日 03:45、08:15 补偿（含美股周五收盘后）
+    - cron: "45 11,19 * * 1-5"
+    - cron: "15 0 * * 2-6"
+
 permissions:
   contents: write
   pages: write
@@ -40,6 +44,7 @@ jobs:
         run: python -m pip install --no-cache-dir numpy
 
       - name: Fetch market closes, settle and freeze daily forecasts
+        id: refresh
         env:
           FORECAST_LLM_API_KEY: ${{ secrets.FORECAST_LLM_API_KEY }}
           FORECAST_LLM_BASE_URL: ${{ secrets.FORECAST_LLM_BASE_URL }}
@@ -47,6 +52,7 @@ jobs:
         run: python -B scripts/update_forecast_hub.py --refresh --site-dir data/forecast_hub_site
 
       - name: Summarize paired forecast results
+        if: steps.refresh.outputs.partial != 'true'
         run: cat data/forecast_hub_site/review.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit updated forecast ledger
@@ -60,6 +66,12 @@ jobs:
           else
             echo "No new forecast records or settlements."
           fi
+
+      - name: Flag incomplete refresh after saving healthy forecasts
+        if: steps.refresh.outputs.partial == 'true'
+        run: |
+          echo "::error::部分行情异常，正常标的已处理，本次不覆盖线上看板"
+          exit 1
 
       - name: Upload offline dashboard artifact
         uses: actions/upload-artifact@v4
