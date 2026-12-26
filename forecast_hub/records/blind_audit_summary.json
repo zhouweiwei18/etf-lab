@@ -2,7 +2,7 @@
   "model_version": "forecasthub-v1",
   "manifest": {
     "signature": "b04c38b95ae5cbf25c5f0db3dde5615d57d822f9bb43d10f7fcfaecb5535a848",
-    "git_base": "9a42018ae77f146f06bb49abc54424fa6e41be36",
+    "git_base": "12499d2aca97f9c632d1f556499f11162f369f0e",
     "python": "3.12.16",
     "numpy": "2.5.5",
     "step": 2,
@@ -38,9 +38,9 @@
         "sha256": "dfcf5f47b02ac03f0346c7eef405ed8d5014889b955e798d38681008405657e8"
       },
       "MACRO.USDCNY": {
-        "n": 2601,
-        "end": "2026-12-25",
-        "sha256": "8f487e1270ab68bd761e6338d769f67d761a397d67b2eb64ea12129cc10119d3"
+        "n": 2600,
+        "end": "2026-12-24",
+        "sha256": "6cccc7ebf2773b574d605b4b381edbb6930505db09deac6b5f392b299d2224e5"
       },
       "MACRO.GOLD": {
         "n": 2515,
@@ -50,12 +50,12 @@
       "MACRO.HYG": {
         "n": 2513,
         "end": "2026-12-24",
-        "sha256": "1c0217f887cf0f6ed5e283cff760168e1fe7895fa3bceee896ee2b8f22ed812f"
+        "sha256": "a99e2f385e85155b216db6acb38be801ecf4653c6a5f0f57baaedf7c26ff44eb"
       },
       "MACRO.IEF": {
         "n": 2513,
         "end": "2026-12-24",
-        "sha256": "a3a48d8b637d79fdfa964baede140d1654e20d63bd9ccb4c002c666c62256efd"
+        "sha256": "33c02a516d1c8736a645a7bf627e2dcc26946ad130233b5d83706a4fda40688d"
       },
       "MACRO.VIX3M": {
         "n": 2513,
@@ -89,7 +89,7 @@
       }
     }
   },
-  "updated_at": "2026-12-26T07:41:12+08:00",
+  "updated_at": "2026-12-26T10:38:05+08:00",
   "symbols": {
     "US.NDX": {
       "5": {

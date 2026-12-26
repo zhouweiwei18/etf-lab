@@ -2,7 +2,7 @@
   "model_version": "volrisk-v1",
   "manifest": {
     "signature": "b04c38b95ae5cbf25c5f0db3dde5615d57d822f9bb43d10f7fcfaecb5535a848",
-    "git_base": "9a42018ae77f146f06bb49abc54424fa6e41be36",
+    "git_base": "12499d2aca97f9c632d1f556499f11162f369f0e",
     "python": "3.12.16",
     "numpy": "2.5.5",
     "step": 2,
@@ -38,9 +38,9 @@
         "sha256": "dfcf5f47b02ac03f0346c7eef405ed8d5014889b955e798d38681008405657e8"
       },
       "MACRO.USDCNY": {
-        "n": 2601,
-        "end": "2026-12-25",
-        "sha256": "8f487e1270ab68bd761e6338d769f67d761a397d67b2eb64ea12129cc10119d3"
+        "n": 2600,
+        "end": "2026-12-24",
+        "sha256": "6cccc7ebf2773b574d605b4b381edbb6930505db09deac6b5f392b299d2224e5"
       },
       "MACRO.GOLD": {
         "n": 2515,
@@ -50,12 +50,12 @@
       "MACRO.HYG": {
         "n": 2513,
         "end": "2026-12-24",
-        "sha256": "1c0217f887cf0f6ed5e283cff760168e1fe7895fa3bceee896ee2b8f22ed812f"
+        "sha256": "a99e2f385e85155b216db6acb38be801ecf4653c6a5f0f57baaedf7c26ff44eb"
       },
       "MACRO.IEF": {
         "n": 2513,
         "end": "2026-12-24",
-        "sha256": "a3a48d8b637d79fdfa964baede140d1654e20d63bd9ccb4c002c666c62256efd"
+        "sha256": "33c02a516d1c8736a645a7bf627e2dcc26946ad130233b5d83706a4fda40688d"
       },
       "MACRO.VIX3M": {
         "n": 2513,
@@ -89,7 +89,7 @@
       }
     }
   },
-  "updated_at": "2026-12-26T07:41:19+08:00",
+  "updated_at": "2026-12-26T10:38:15+08:00",
   "symbols": {
     "US.NDX": {
       "10": {
@@ -102,7 +102,7 @@
         "non_overlap_auc": 0.7764,
         "accuracy": 0.7269,
         "brier": 0.18044,
-        "bss": 0.301351,
+        "bss": 0.30135,
         "high_warn_rate": 0.3557,
         "high_warn_prec": 0.8087,
         "bh_ann": 0.1696,
@@ -124,7 +124,7 @@
           {
             "base_day": "2026-12-08",
             "target_day": "2026-12-22",
-            "high_vol_prob": 0.857891,
+            "high_vol_prob": 0.85789,
             "risk_level": "high",
             "current_vol_20": 0.406626,
             "baseline_median_vol": 0.182126,
@@ -311,7 +311,7 @@
           {
             "base_day": "2026-10-20",
             "target_day": "2026-11-03",
-            "high_vol_prob": 0.49042,
+            "high_vol_prob": 0.490419,
             "risk_level": "calm",
             "current_vol_20": 0.154625,
             "baseline_median_vol": 0.176442,
@@ -452,7 +452,7 @@
           {
             "base_day": "2026-10-30",
             "target_day": "2026-11-30",
-            "high_vol_prob": 0.730407,
+            "high_vol_prob": 0.730408,
             "risk_level": "high",
             "current_vol_20": 0.227641,
             "baseline_median_vol": 0.180868,
@@ -540,7 +540,7 @@
           {
             "base_day": "2026-10-08",
             "target_day": "2026-11-05",
-            "high_vol_prob": 0.28911,
+            "high_vol_prob": 0.289111,
             "risk_level": "calm",
             "current_vol_20": 0.157788,
             "baseline_median_vol": 0.180288,
@@ -923,7 +923,7 @@
           {
             "base_day": "2026-11-03",
             "target_day": "2026-12-02",
-            "high_vol_prob": 0.695722,
+            "high_vol_prob": 0.695723,
             "risk_level": "high",
             "current_vol_20": 0.113184,
             "baseline_median_vol": 0.120124,
@@ -956,7 +956,7 @@
           {
             "base_day": "2026-10-26",
             "target_day": "2026-11-23",
-            "high_vol_prob": 0.562288,
+            "high_vol_prob": 0.562289,
             "risk_level": "watch",
             "current_vol_20": 0.099005,
             "baseline_median_vol": 0.123318,
@@ -1132,7 +1132,7 @@
           {
             "base_day": "2026-11-26",
             "target_day": "2026-12-10",
-            "high_vol_prob": 0.810593,
+            "high_vol_prob": 0.810594,
             "risk_level": "high",
             "current_vol_20": 0.333126,
             "baseline_median_vol": 0.221748,
@@ -1198,7 +1198,7 @@
           {
             "base_day": "2026-11-10",
             "target_day": "2026-11-24",
-            "high_vol_prob": 0.803281,
+            "high_vol_prob": 0.803282,
             "risk_level": "high",
             "current_vol_20": 0.326883,
             "baseline_median_vol": 0.214851,
@@ -1231,7 +1231,7 @@
           {
             "base_day": "2026-11-02",
             "target_day": "2026-11-16",
-            "high_vol_prob": 0.739098,
+            "high_vol_prob": 0.739099,
             "risk_level": "high",
             "current_vol_20": 0.270561,
             "baseline_median_vol": 0.214851,
@@ -1275,7 +1275,7 @@
           {
             "base_day": "2026-10-21",
             "target_day": "2026-11-04",
-            "high_vol_prob": 0.558846,
+            "high_vol_prob": 0.558847,
             "risk_level": "watch",
             "current_vol_20": 0.199401,
             "baseline_median_vol": 0.210524,
@@ -1286,7 +1286,7 @@
           {
             "base_day": "2026-10-19",
             "target_day": "2026-11-02",
-            "high_vol_prob": 0.541642,
+            "high_vol_prob": 0.541643,
             "risk_level": "watch",
             "current_vol_20": 0.19992,
             "baseline_median_vol": 0.210524,
@@ -1306,7 +1306,7 @@
         "non_overlap_auc": 0.7052,
         "accuracy": 0.6583,
         "brier": 0.21719,
-        "bss": 0.134312,
+        "bss": 0.134311,
         "high_warn_rate": 0.2185,
         "high_warn_prec": 0.839,
         "bh_ann": -0.0166,
@@ -1416,7 +1416,7 @@
           {
             "base_day": "2026-11-02",
             "target_day": "2026-11-30",
-            "high_vol_prob": 0.710713,
+            "high_vol_prob": 0.710714,
             "risk_level": "high",
             "current_vol_20": 0.270561,
             "baseline_median_vol": 0.22205,
@@ -1427,7 +1427,7 @@
           {
             "base_day": "2026-10-29",
             "target_day": "2026-11-26",
-            "high_vol_prob": 0.650438,
+            "high_vol_prob": 0.650439,
             "risk_level": "high",
             "current_vol_20": 0.249024,
             "baseline_median_vol": 0.221807,
@@ -1680,7 +1680,7 @@
           {
             "base_day": "2026-11-10",
             "target_day": "2026-11-24",
-            "high_vol_prob": 0.648419,
+            "high_vol_prob": 0.64842,
             "risk_level": "watch",
             "current_vol_20": 0.175426,
             "baseline_median_vol": 0.157744,
@@ -1724,7 +1724,7 @@
           {
             "base_day": "2026-10-29",
             "target_day": "2026-11-12",
-            "high_vol_prob": 0.501528,
+            "high_vol_prob": 0.501529,
             "risk_level": "watch",
             "current_vol_20": 0.154939,
             "baseline_median_vol": 0.157744,
@@ -1746,7 +1746,7 @@
           {
             "base_day": "2026-10-23",
             "target_day": "2026-11-06",
-            "high_vol_prob": 0.505342,
+            "high_vol_prob": 0.505343,
             "risk_level": "watch",
             "current_vol_20": 0.159997,
             "baseline_median_vol": 0.157744,
@@ -1768,7 +1768,7 @@
           {
             "base_day": "2026-10-19",
             "target_day": "2026-11-02",
-            "high_vol_prob": 0.442068,
+            "high_vol_prob": 0.442069,
             "risk_level": "calm",
             "current_vol_20": 0.135007,
             "baseline_median_vol": 0.156972,
@@ -1887,7 +1887,7 @@
           {
             "base_day": "2026-11-04",
             "target_day": "2026-12-02",
-            "high_vol_prob": 0.505377,
+            "high_vol_prob": 0.505378,
             "risk_level": "watch",
             "current_vol_20": 0.172033,
             "baseline_median_vol": 0.155673,
@@ -2173,7 +2173,7 @@
           {
             "base_day": "2026-11-06",
             "target_day": "2026-11-20",
-            "high_vol_prob": 0.745742,
+            "high_vol_prob": 0.745743,
             "risk_level": "high",
             "current_vol_20": 0.483426,
             "baseline_median_vol": 0.290682,
@@ -2347,7 +2347,7 @@
           {
             "base_day": "2026-11-10",
             "target_day": "2026-12-08",
-            "high_vol_prob": 0.709023,
+            "high_vol_prob": 0.709024,
             "risk_level": "high",
             "current_vol_20": 0.486906,
             "baseline_median_vol": 0.289933,
@@ -2358,7 +2358,7 @@
           {
             "base_day": "2026-11-06",
             "target_day": "2026-12-04",
-            "high_vol_prob": 0.713117,
+            "high_vol_prob": 0.713118,
             "risk_level": "high",
             "current_vol_20": 0.483426,
             "baseline_median_vol": 0.289933,
@@ -2369,7 +2369,7 @@
           {
             "base_day": "2026-11-04",
             "target_day": "2026-12-02",
-            "high_vol_prob": 0.693541,
+            "high_vol_prob": 0.693542,
             "risk_level": "high",
             "current_vol_20": 0.474928,
             "baseline_median_vol": 0.289933,
@@ -2380,7 +2380,7 @@
           {
             "base_day": "2026-11-02",
             "target_day": "2026-11-30",
-            "high_vol_prob": 0.554613,
+            "high_vol_prob": 0.554614,
             "risk_level": "watch",
             "current_vol_20": 0.387796,
             "baseline_median_vol": 0.289933,
@@ -2391,7 +2391,7 @@
           {
             "base_day": "2026-10-29",
             "target_day": "2026-11-26",
-            "high_vol_prob": 0.487115,
+            "high_vol_prob": 0.487116,
             "risk_level": "calm",
             "current_vol_20": 0.377798,
             "baseline_median_vol": 0.289933,
@@ -2402,7 +2402,7 @@
           {
             "base_day": "2026-10-27",
             "target_day": "2026-11-24",
-            "high_vol_prob": 0.425816,
+            "high_vol_prob": 0.425817,
             "risk_level": "calm",
             "current_vol_20": 0.321545,
             "baseline_median_vol": 0.289933,
@@ -2413,7 +2413,7 @@
           {
             "base_day": "2026-10-23",
             "target_day": "2026-11-20",
-            "high_vol_prob": 0.477229,
+            "high_vol_prob": 0.47723,
             "risk_level": "calm",
             "current_vol_20": 0.343252,
             "baseline_median_vol": 0.289933,
@@ -2435,7 +2435,7 @@
           {
             "base_day": "2026-10-19",
             "target_day": "2026-11-16",
-            "high_vol_prob": 0.403692,
+            "high_vol_prob": 0.403693,
             "risk_level": "calm",
             "current_vol_20": 0.279601,
             "baseline_median_vol": 0.29277,
@@ -2446,7 +2446,7 @@
           {
             "base_day": "2026-10-15",
             "target_day": "2026-11-12",
-            "high_vol_prob": 0.331479,
+            "high_vol_prob": 0.33148,
             "risk_level": "calm",
             "current_vol_20": 0.279802,
             "baseline_median_vol": 0.297821,
@@ -2468,7 +2468,7 @@
           {
             "base_day": "2026-10-09",
             "target_day": "2026-11-06",
-            "high_vol_prob": 0.324779,
+            "high_vol_prob": 0.32478,
             "risk_level": "calm",
             "current_vol_20": 0.284658,
             "baseline_median_vol": 0.310616,
@@ -2523,7 +2523,7 @@
           {
             "base_day": "2026-12-11",
             "target_day": "2026-12-25",
-            "high_vol_prob": 0.857764,
+            "high_vol_prob": 0.857765,
             "risk_level": "high",
             "current_vol_20": 0.705616,
             "baseline_median_vol": 0.379297,
@@ -2545,7 +2545,7 @@
           {
             "base_day": "2026-12-07",
             "target_day": "2026-12-21",
-            "high_vol_prob": 0.839789,
+            "high_vol_prob": 0.839788,
             "risk_level": "high",
             "current_vol_20": 0.702223,
             "baseline_median_vol": 0.366919,
@@ -2611,7 +2611,7 @@
           {
             "base_day": "2026-11-19",
             "target_day": "2026-12-03",
-            "high_vol_prob": 0.779058,
+            "high_vol_prob": 0.779059,
             "risk_level": "high",
             "current_vol_20": 0.601614,
             "baseline_median_vol": 0.344747,
@@ -2644,7 +2644,7 @@
           {
             "base_day": "2026-11-11",
             "target_day": "2026-11-25",
-            "high_vol_prob": 0.758614,
+            "high_vol_prob": 0.758615,
             "risk_level": "high",
             "current_vol_20": 0.571922,
             "baseline_median_vol": 0.342939,
@@ -2655,7 +2655,7 @@
           {
             "base_day": "2026-11-09",
             "target_day": "2026-11-23",
-            "high_vol_prob": 0.702195,
+            "high_vol_prob": 0.702196,
             "risk_level": "high",
             "current_vol_20": 0.568636,
             "baseline_median_vol": 0.342939,
@@ -2666,7 +2666,7 @@
           {
             "base_day": "2026-11-05",
             "target_day": "2026-11-19",
-            "high_vol_prob": 0.725247,
+            "high_vol_prob": 0.725248,
             "risk_level": "high",
             "current_vol_20": 0.566116,
             "baseline_median_vol": 0.342939,
@@ -2677,7 +2677,7 @@
           {
             "base_day": "2026-11-03",
             "target_day": "2026-11-17",
-            "high_vol_prob": 0.53483,
+            "high_vol_prob": 0.534832,
             "risk_level": "watch",
             "current_vol_20": 0.416707,
             "baseline_median_vol": 0.342939,
@@ -2688,7 +2688,7 @@
           {
             "base_day": "2026-10-30",
             "target_day": "2026-11-13",
-            "high_vol_prob": 0.490659,
+            "high_vol_prob": 0.49066,
             "risk_level": "calm",
             "current_vol_20": 0.392431,
             "baseline_median_vol": 0.342939,
@@ -2699,7 +2699,7 @@
           {
             "base_day": "2026-10-28",
             "target_day": "2026-11-11",
-            "high_vol_prob": 0.481314,
+            "high_vol_prob": 0.481315,
             "risk_level": "calm",
             "current_vol_20": 0.353405,
             "baseline_median_vol": 0.342939,
@@ -2710,7 +2710,7 @@
           {
             "base_day": "2026-10-26",
             "target_day": "2026-11-09",
-            "high_vol_prob": 0.417225,
+            "high_vol_prob": 0.417226,
             "risk_level": "calm",
             "current_vol_20": 0.310722,
             "baseline_median_vol": 0.342939,
@@ -2732,7 +2732,7 @@
           {
             "base_day": "2026-10-20",
             "target_day": "2026-11-03",
-            "high_vol_prob": 0.444429,
+            "high_vol_prob": 0.44443,
             "risk_level": "calm",
             "current_vol_20": 0.357272,
             "baseline_median_vol": 0.343818,
@@ -2774,7 +2774,7 @@
           {
             "base_day": "2026-11-25",
             "target_day": "2026-12-23",
-            "high_vol_prob": 0.762772,
+            "high_vol_prob": 0.762773,
             "risk_level": "high",
             "current_vol_20": 0.59492,
             "baseline_median_vol": 0.35176,
@@ -2785,7 +2785,7 @@
           {
             "base_day": "2026-11-23",
             "target_day": "2026-12-21",
-            "high_vol_prob": 0.752794,
+            "high_vol_prob": 0.752795,
             "risk_level": "high",
             "current_vol_20": 0.595165,
             "baseline_median_vol": 0.35154,
@@ -2917,7 +2917,7 @@
           {
             "base_day": "2026-10-20",
             "target_day": "2026-11-17",
-            "high_vol_prob": 0.452593,
+            "high_vol_prob": 0.452594,
             "risk_level": "calm",
             "current_vol_20": 0.357272,
             "baseline_median_vol": 0.353285,
@@ -3137,7 +3137,7 @@
           {
             "base_day": "2026-11-06",
             "target_day": "2026-11-20",
-            "high_vol_prob": 0.492398,
+            "high_vol_prob": 0.492397,
             "risk_level": "calm",
             "current_vol_20": 0.20907,
             "baseline_median_vol": 0.208832,
@@ -3170,7 +3170,7 @@
           {
             "base_day": "2026-10-29",
             "target_day": "2026-11-12",
-            "high_vol_prob": 0.382797,
+            "high_vol_prob": 0.382796,
             "risk_level": "calm",
             "current_vol_20": 0.170354,
             "baseline_median_vol": 0.209223,
@@ -3344,7 +3344,7 @@
           {
             "base_day": "2026-11-02",
             "target_day": "2026-11-30",
-            "high_vol_prob": 0.394163,
+            "high_vol_prob": 0.394162,
             "risk_level": "calm",
             "current_vol_20": 0.16555,
             "baseline_median_vol": 0.21718,
@@ -3685,7 +3685,7 @@
           {
             "base_day": "2026-10-21",
             "target_day": "2026-11-04",
-            "high_vol_prob": 0.510462,
+            "high_vol_prob": 0.510463,
             "risk_level": "watch",
             "current_vol_20": 0.163484,
             "baseline_median_vol": 0.19948,
@@ -3727,7 +3727,7 @@
           {
             "base_day": "2026-11-26",
             "target_day": "2026-12-24",
-            "high_vol_prob": 0.511313,
+            "high_vol_prob": 0.511312,
             "risk_level": "watch",
             "current_vol_20": 0.306015,
             "baseline_median_vol": 0.19598,
@@ -3826,7 +3826,7 @@
           {
             "base_day": "2026-11-02",
             "target_day": "2026-11-30",
-            "high_vol_prob": 0.394068,
+            "high_vol_prob": 0.394067,
             "risk_level": "calm",
             "current_vol_20": 0.155814,
             "baseline_median_vol": 0.201116,
@@ -3837,7 +3837,7 @@
           {
             "base_day": "2026-10-29",
             "target_day": "2026-11-26",
-            "high_vol_prob": 0.410623,
+            "high_vol_prob": 0.410622,
             "risk_level": "calm",
             "current_vol_20": 0.162223,
             "baseline_median_vol": 0.207392,
@@ -3859,7 +3859,7 @@
           {
             "base_day": "2026-10-23",
             "target_day": "2026-11-20",
-            "high_vol_prob": 0.452082,
+            "high_vol_prob": 0.452081,
             "risk_level": "calm",
             "current_vol_20": 0.168385,
             "baseline_median_vol": 0.210118,
@@ -3936,7 +3936,7 @@
           {
             "base_day": "2026-09-28",
             "target_day": "2026-11-02",
-            "high_vol_prob": 0.477771,
+            "high_vol_prob": 0.47777,
             "risk_level": "calm",
             "current_vol_20": 0.20989,
             "baseline_median_vol": 0.210118,
